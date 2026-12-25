@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:16
+    image: postgres:19
     environment:
       POSTGRES_DB: stats
       POSTGRES_USER: stats
