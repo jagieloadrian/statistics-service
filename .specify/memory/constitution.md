@@ -1,6 +1,14 @@
 <!--
 Sync Impact Report
-Version change: 2.6.0 → 2.6.1 (PATCH, 2026-11-13) — wording: the infra
+Version change: 2.6.1 → 3.0.0 (MAJOR, 2026-12-29) — identity comes from the
+  provider (spec 006): no user table, passwords, sessions or app-managed roles;
+  roles and teams come from token groups; an OIDC provider is required outside
+  the local profile. Redefines principle IV, so MAJOR.
+Modified principles:
+  - IV. Local-First, Minimal-Ops Simplicity — identity and roles.
+Modified sections: Technology & Architecture Constraints (storage, contracts).
+Templates: plan/spec/tasks templates ✅ no identity references, no change needed.
+Previous: 2.6.0 → 2.6.1 (PATCH, 2026-11-13) — wording: the infra
   repository is no longer named; the project stays independent of other repos.
 Previous: 2.5.0 → 2.6.0 (MINOR, 2026-11-02) — deploy moves from plain
   kustomize manifests in `.devops/k8s/` to a Flux HelmRelease in `.devops/helm/`
@@ -135,16 +143,18 @@ shared chart `charts/app` (values inline, secrets in Vault
 `secret/apps/statistics-service` via ExternalSecret), no own Helm charts or
 operators; the platform owns Postgres, the gateway and Vault.
 Local development stays Docker Compose for dependencies plus `./gradlew run`;
-the app MUST keep running outside the cluster. In scope: platform-managed accounts, sign-in,
-roles admin / editor / viewer, dashboard sharing, user preferences, and
-sign-in through any OpenID Connect provider (generic: issuer + client id) next
-to local password accounts. Local accounts MAY be switched off by config; the
-app MUST work with no IdP configured; the IdP only authenticates — roles stay
-managed in the app; device/collector source credentials stay separate from
-user sign-in. v1 serves exactly one organization, but every owned definition
-and user MUST belong to it explicitly so multiple organizations can be added
+the app MUST keep running outside the cluster. In scope: sign-in through one
+OpenID Connect provider (generic: issuer + client id), roles
+admin / editor / viewer, dashboard sharing with teams and user preferences.
+The provider owns users, credentials, roles and teams; the app verifies its
+access tokens, reads only groups with the `statistics-` prefix and MUST NOT
+keep a user table, passwords or sessions. Records refer to people by `sub`
+only. Without a provider the app starts only with the local profile, which
+signs in one fixed user from a file; device/collector source credentials stay
+separate from user sign-in. v1 serves exactly one organization, but every owned definition
+MUST belong to it explicitly so multiple organizations can be added
 later without changing existing definitions, exports or contracts. Do not
-build provider-specific IdP code, IdP-managed roles or user provisioning,
+build provider-specific IdP code or user provisioning,
 multi-organization, alerting, push-to-browser streaming, data export,
 multi-host orchestration beyond the shared platform chart (own Helm charts,
 operators, autoscaling) or analytics-store migrations until a concrete, confirmed need
@@ -154,9 +164,8 @@ other new ingestion channel (pull, gRPC) is built only when a real producer
 for it exists. Follow YAGNI: no abstraction beyond what the generic
 source → dataset → query → widget model itself needs.
 
-**Rationale**: a user panel is now an explicit requirement (spec 004 US4), so
-auth leaves the backlog; OIDC sign-in (spec 005) lets users sign in through a
-lightweight IAM provider instead of app passwords, without vendor lock-in.
+**Rationale**: the homelab runs one identity provider for every app, so a
+second user list with its own passwords and roles only adds work and risk.
 The homelab platform contract fixes image, routing, probes and secrets once
 for every app, so the service follows it instead of carrying its own Istio
 Gateway, Postgres or secret files. Everything else stays deferred
@@ -187,10 +196,10 @@ minimal, and the abstraction keeps the later upgrade path open.
   + desktop); only generic widget renderers, dashboard viewer and definition
   editors — no domain DTOs, clients or screens. Talks to the backend only
   through published contracts.
-- Storage: one record store (PostgreSQL direction) for definitions, users and
+- Storage: one record store (PostgreSQL direction) for definitions, preferences and
   records; Redis kept only as untouched archive.
-- Contracts: JSON over HTTP; generic APIs versioned under `/api/v2/...`
-  (v2 because v1 was the removed plugin API). RESTful, plural nouns, nesting ≤ 3 levels,
+- Contracts: JSON over HTTP; generic APIs versioned in the path: ingestion under
+  `/api/v2/ingest`, user routes under `/api/v3`. RESTful, plural nouns, nesting ≤ 3 levels,
   filtering/sorting/pagination via query params or query body, not new
   endpoints.
 - Ingestion: HTTP push is the baseline channel. Pub/sub (channel `pubsub`)
@@ -261,4 +270,4 @@ clarification), and (3) propagation check against
 verify compliance with Core Principles; deviations MUST be justified in the
 plan's Complexity Tracking section or rejected.
 
-**Version**: 2.6.1 | **Ratified**: 2026-07-30 | **Last Amended**: 2026-11-13
+**Version**: 3.0.0 | **Ratified**: 2026-07-30 | **Last Amended**: 2026-12-29
