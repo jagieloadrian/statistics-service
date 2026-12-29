@@ -6,7 +6,7 @@ Status: plan, nothing built. Standard: `general/04-backend` (Identity and roles)
 ## Where we are
 
 - Homelab runs Authentik 2026.11 at `https://auth.<domain>` with Google sign-in. New accounts are inactive until an
-  admin approves them. Authelia is gone. There is no client for statistics yet.
+  admin approves them. Authelia is gone. The client for statistics is on a branch (phase 0).
 - Spec 005 built sign-in against Authelia: the backend redeems the code, keeps users, passwords, roles and sessions.
   The cluster runs with password sign-in only (`OIDC_ISSUER` is empty).
 
@@ -18,7 +18,9 @@ Status: plan, nothing built. Standard: `general/04-backend` (Identity and roles)
   Groups are managed in Authentik, travel in the token and need no Authentik API call.
 - **No transition mode.** Accepting old sessions beside tokens would need both identity models at once. Backend and
   UI are released together, with a short outage for people. Device and broker ingestion keeps working.
-- **OIDC is required.** Without an issuer the service does not start. Local runs and tests use a mock issuer.
+- **OIDC is required.** Without an issuer the service does not start. Only the local profile (`runLocal`) runs without
+  one: it signs in a fixed user with groups from the local config (`general/06-devops-homelab`). Tests sign their own
+  tokens.
 
 ## Groups
 
@@ -55,16 +57,16 @@ is `groups`.
 
 These are breaking changes. Spec 006 decides the version (constitution II); `/api/v2/ingest` stays as it is.
 
-## Phase 0: Authentik (homelab-infra)
+## Phase 0: Authentik (homelab-infra, branch `feature-21/statistics-oidc-client`)
 
-1. Blueprint in `apps/authentik/release.yaml`: OAuth2 provider and application `statistics`, public client, RS256
-   signing key, access token 15 minutes.
-2. Redirect URIs: `https://statistics.${DOMAIN}/` (strict) and a regex for `http://127.0.0.1:<port>/callback`.
-3. The three role groups and the first team group. Bind the application to the role groups.
-4. Check on a real token before any code: `aud` is the client ID; `groups`, `name` and `email` are in the access token
-   and not only in the ID token; the token endpoint answers CORS for the web origin; the loopback regex matches a
-   random port.
-5. Check that a pod reaches the JWKS at `https://auth.<domain>`: DNS from the cluster and the certificate.
+Written and tested in a throwaway Authentik 2026.11.0, not deployed yet. Client ID and `aud` are `statistics`, scopes
+`openid email profile`, tokens RS256 for 15 minutes, no refresh token. The access token carries `sub`, `name`, `email`
+and `groups`; `email_verified` is always false, so nothing may depend on it.
+
+Left for the live cluster:
+
+1. Merge, then add the owner to `statistics-admin`.
+2. Check that a pod reaches the JWKS at `https://auth.<domain>`: DNS from the cluster and the certificate.
    Authentik admits only the ingress gateway, so the call goes through it.
 
 ## Phase 1: Backend (spec 006)
