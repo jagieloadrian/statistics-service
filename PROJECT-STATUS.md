@@ -143,7 +143,14 @@ repository (it failed with `Not Found`); it validates `values.env` and `.devops/
 
 Details: research.md D4. Not a release gate.
 
+Planned (2026-12-29, branch `feature-17/authentik-plan`, `docs/authentik-plan.md`): Authentik replaces the user panel.
+No user table: identity, role and teams come from the token, preferences and ownership are keyed by `sub`, dashboards
+are shared with `statistics-team-*` groups. No transition mode. The web UI needs HTTPS (`statistics.<domain>`).
+
 ## Next steps
+
+Authentik first: client in homelab-infra (phase 0), then spec 006 with the backend, then the UI, released together.
+The Authelia checks in item 0 below are obsolete.
 
 First, homelab rollout: real Postgres host in `.devops/helm/release.yaml` (`values.env`), secrets in Vault
 `secret/apps/statistics-service` (`vault kv put`), register the OIDC client
