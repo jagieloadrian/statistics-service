@@ -36,7 +36,7 @@ class Db(
     init {
         Flyway
             .configure()
-            .dataSource(dataSource)
+            .dataSource(url, user, password)
             .baselineOnMigrate(true)
             .load()
             .migrate()

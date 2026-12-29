@@ -41,7 +41,7 @@ object Pg {
             *identityProvider.config.toList().toTypedArray(),
         )
 
-    fun truncateAll() = truncate("records", "definitions", "source_credentials", "dashboard_group_shares", "user_prefs")
+    fun truncateAll() = truncate("records", "record_hours", "definitions", "source_credentials", "dashboard_group_shares", "user_prefs")
 
     fun truncate(vararg tables: String) = sql("TRUNCATE ${tables.joinToString()}")
 

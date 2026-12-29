@@ -3,9 +3,12 @@ package com.anjo.statisticservice.repository
 import com.anjo.statisticservice.db.Db
 import com.anjo.statisticservice.db.DimText
 import com.anjo.statisticservice.db.ILike
+import com.anjo.statisticservice.db.RecordHours
+import com.anjo.statisticservice.db.RecordParts
 import com.anjo.statisticservice.db.Records
 import com.anjo.statisticservice.db.Sql
 import com.anjo.statisticservice.model.Dataset
+import com.anjo.statisticservice.model.HOURLY_AGGREGATIONS
 import com.anjo.statisticservice.model.MeasureType
 import com.anjo.statisticservice.model.Query
 import com.anjo.statisticservice.model.QueryMeasure
@@ -17,49 +20,64 @@ import com.anjo.statisticservice.model.numberMeasures
 import com.anjo.statisticservice.service.mapping.Expr
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.put
+import org.jetbrains.exposed.v1.core.Column
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.SortOrder
+import org.jetbrains.exposed.v1.core.TextColumnType
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.count
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greaterEq
+import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.max
 import org.jetbrains.exposed.v1.core.min
 import org.jetbrains.exposed.v1.core.or
+import org.jetbrains.exposed.v1.core.statements.StatementType
 import org.jetbrains.exposed.v1.jdbc.andWhere
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
-import org.jetbrains.exposed.v1.jdbc.insertIgnore
 import org.jetbrains.exposed.v1.jdbc.select
+import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.jetbrains.exposed.v1.json.contains
 import java.sql.Timestamp
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 import kotlin.time.toKotlinInstant
 
+private const val SECONDS_PER_HOUR = 3600L
+private const val ANY_MEASURE = ""
+private const val INSERT =
+    """WITH added AS (
+           INSERT INTO records (org_id, dataset_id, ts, dims, vals, ident, ts_estimated)
+           SELECT org_id, dataset_id, ts, dims, vals, ident, ts_estimated FROM jsonb_populate_recordset(NULL::records, ?::jsonb)
+           ON CONFLICT DO NOTHING RETURNING 1
+       ) SELECT count(*) FROM added"""
+
 object RecordRepository {
-    fun insert(r: Record): Boolean =
-        Records
-            .insertIgnore {
-                it[orgId] = Db.ORG
-                it[datasetId] = r.datasetId
-                it[ts] = r.ts
-                it[dims] = r.dims
-                it[vals] = r.vals
-                it[ident] = r.ident
-                it[tsEstimated] = r.tsEstimated
-            }.insertedCount > 0
+    fun insert(records: List<Record>): Int =
+        TransactionManager.current().exec(INSERT, listOf(TextColumnType() to rows(records)), StatementType.SELECT) {
+            it.next()
+            it.getInt(1)
+        } ?: 0
 
     fun deleteDataset(datasetId: String) {
         Records.deleteWhere { of(datasetId) }
+        RecordHours.deleteWhere { (orgId eq Db.ORG) and (RecordHours.datasetId eq datasetId) }
     }
 
     fun deleteBefore(
         datasetId: String,
         cutoff: Instant,
     ) {
-        Records.deleteWhere { of(datasetId) and (ts less cutoff) }
+        val hour = cutoff.startOfHour()
+        Records.deleteWhere { of(datasetId) and (ts less hour) }
+        RecordHours.deleteWhere { (orgId eq Db.ORG) and (RecordHours.datasetId eq datasetId) and (ts less hour) }
     }
 
     fun dimensionValues(
@@ -93,6 +111,9 @@ object RecordRepository {
         bucketSeconds: Long?,
         limit: Int?,
     ): List<List<JsonElement>> {
+        val hourly = !raw && bucketSeconds != null && bucketSeconds % SECONDS_PER_HOUR == 0L && q.measures.all { isInHours(ds, it) }
+        val source = if (hourly) RecordParts else Records
+        val dims = if (hourly) RecordParts.dims else Records.dims
         val time =
             when {
                 raw -> Records.ts
@@ -100,13 +121,19 @@ object RecordRepository {
                 else -> null
             }
         val timeColumn = listOfNotNull(time)
-        val groups = q.groupBy.map(::DimText)
-        val select = timeColumn + groups + q.measures.map { Sql(measureSql(it, ds, raw)) }
+        val groups = q.groupBy.map { DimText(it, dims) }
+        val select = timeColumn + groups + q.measures.map { Sql(if (hourly) hourlySql(it) else measureSql(it, ds, raw)) }
         val query =
-            Records
+            source
                 .select(select)
-                .where { of(ds.id) and (Records.ts greaterEq from) and (Records.ts less to) }
-        q.filter.forEach { (dim, values) -> query.andWhere { isAnyOf(dim, values) } }
+                .where {
+                    if (hourly) {
+                        partsOf(ds.id, from, to) and (RecordParts.measure inList q.measures.map { it.field } + ANY_MEASURE)
+                    } else {
+                        of(ds.id) and (Records.ts greaterEq from) and (Records.ts less to)
+                    }
+                }
+        q.filter.forEach { (dim, values) -> query.andWhere { isAnyOf(dims, dim, values) } }
         if (!raw && (timeColumn + groups).isNotEmpty()) query.groupBy(*(timeColumn + groups).toTypedArray())
         query.orderBy(*(groups + timeColumn).map { it to SortOrder.ASC }.toTypedArray())
         limit?.let(query::limit)
@@ -114,9 +141,47 @@ object RecordRepository {
     }
 
     private fun isAnyOf(
+        dims: Column<Map<String, String>>,
         dim: String,
         values: List<String>,
-    ): Op<Boolean> = values.map<String, Op<Boolean>> { Records.dims.contains(mapOf(dim to it)) }.reduceOrNull { a, b -> a or b } ?: Op.FALSE
+    ): Op<Boolean> = values.map<String, Op<Boolean>> { dims.contains(mapOf(dim to it)) }.reduceOrNull { a, b -> a or b } ?: Op.FALSE
+
+    private fun isInHours(
+        ds: Dataset,
+        m: QueryMeasure,
+    ) = m.field != TIMESTAMP_FIELD &&
+        m.field !in ds.calculated &&
+        ds.measureType(m.field) == MeasureType.NUMBER &&
+        (m.agg == null || m.agg in HOURLY_AGGREGATIONS)
+
+    private fun partsOf(
+        datasetId: String,
+        from: Instant,
+        to: Instant,
+    ): Op<Boolean> {
+        val start = from.startOfHour()
+        val firstHour = minOf(if (start == from) from else start + 1.hours, to)
+        val end = maxOf(to.startOfHour(), firstHour)
+        val wholeHours = (RecordParts.hourly eq true) and (RecordParts.ts greaterEq firstHour) and (RecordParts.ts less end)
+        val before = (RecordParts.ts greaterEq from) and (RecordParts.ts less firstHour)
+        val after = (RecordParts.ts greaterEq end) and (RecordParts.ts less to)
+        return (RecordParts.orgId eq Db.ORG) and (RecordParts.datasetId eq datasetId) and
+            (wholeHours or ((RecordParts.hourly eq false) and (before or after)))
+    }
+
+    private fun hourlySql(m: QueryMeasure): String {
+        val own = "FILTER (WHERE measure = '${m.field}')"
+        return when (val agg = m.agg ?: defaultAggregation(MeasureType.NUMBER)) {
+            "count" -> "coalesce(sum(n) $own, 0)::bigint"
+            "sum" -> "sum(total) $own"
+            "avg" -> "sum(total) $own / sum(n) $own"
+            "min" -> "min(low) $own"
+            "max" -> "max(high) $own"
+            "first" -> "CASE WHEN min(first_ts) $own = min(first_ts) THEN (array_agg(first_value ORDER BY first_ts) $own)[1] END"
+            "last" -> "CASE WHEN max(last_ts) $own = max(last_ts) THEN (array_agg(last_value ORDER BY last_ts DESC) $own)[1] END"
+            else -> error("Unvalidated aggregation '$agg'")
+        }
+    }
 
     private fun measureSql(
         m: QueryMeasure,
@@ -162,6 +227,23 @@ object RecordRepository {
     }
 
     private fun of(datasetId: String) = (Records.orgId eq Db.ORG) and (Records.datasetId eq datasetId)
+
+    private fun rows(records: List<Record>): String =
+        buildJsonArray {
+            records.forEach { r ->
+                addJsonObject {
+                    put("org_id", Db.ORG)
+                    put("dataset_id", r.datasetId)
+                    put("ts", r.ts.toString())
+                    put("dims", JsonObject(r.dims.mapValues { JsonPrimitive(it.value) }))
+                    put("vals", JsonObject(r.vals))
+                    put("ident", r.ident)
+                    put("ts_estimated", r.tsEstimated)
+                }
+            }
+        }.toString()
+
+    private fun Instant.startOfHour() = Instant.fromEpochSeconds(epochSeconds - epochSeconds.mod(SECONDS_PER_HOUR))
 
     private fun json(value: Any?): JsonElement =
         when (value) {

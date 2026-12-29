@@ -2,7 +2,6 @@ package com.anjo.statisticservice.db
 
 import com.anjo.statisticservice.model.Prefs
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonPrimitive
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.datetime.timestamp
 import org.jetbrains.exposed.v1.json.jsonb
@@ -50,7 +49,19 @@ object Records : Table("records") {
     val datasetId = text("dataset_id")
     val ts = timestamp("ts")
     val dims = jsonb<Map<String, String>>("dims", Json)
-    val vals = jsonb<Map<String, JsonPrimitive>>("vals", Json)
-    val ident = text("ident").nullable()
-    val tsEstimated = bool("ts_estimated")
+}
+
+object RecordHours : Table("record_hours") {
+    val orgId = short("org_id")
+    val datasetId = text("dataset_id")
+    val ts = timestamp("ts")
+}
+
+object RecordParts : Table("record_parts") {
+    val hourly = bool("hourly")
+    val orgId = short("org_id")
+    val datasetId = text("dataset_id")
+    val ts = timestamp("ts")
+    val dims = jsonb<Map<String, String>>("dims", Json)
+    val measure = text("measure")
 }
