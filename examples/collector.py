@@ -6,7 +6,7 @@ Edit to_records() for your data; see .docs/Collector_Apps.md.
 Env:
   SOURCE_URL        JSON endpoint to poll (required)
   SOURCE_ID         platform source id, a source with no mapping (required)
-  SOURCE_TOKEN      token from POST /api/v2/sources/{id}/credential (required)
+  SOURCE_TOKEN      token from POST /api/v3/sources/{id}/credential (required)
   PLATFORM_URL      default http://localhost:8080
   INTERVAL_SECONDS  default 60
   DEVICE            value of the `device` dimension, default the host name

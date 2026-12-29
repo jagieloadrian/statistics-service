@@ -23,7 +23,7 @@ class ImportExportTest :
         beforeTest { Pg.truncateAll() }
 
         suspend fun HttpClient.importFile(name: String) =
-            postJson("/api/v2/import", File("definitions/$name.json").readText()).json().toString()
+            postJson("/api/v3/import", File("definitions/$name.json").readText()).json().toString()
 
         test("export then import into an empty DB reproduces the documents without credentials") {
             testApp {
@@ -33,7 +33,7 @@ class ImportExportTest :
                 val token =
                     client
                         .postJson(
-                            "/api/v2/sources/temperature/credential",
+                            "/api/v3/sources/temperature/credential",
                             "",
                         ).json()
                         .jsonObject
@@ -41,7 +41,7 @@ class ImportExportTest :
                         .jsonPrimitive.content
 
                 // when
-                val exported = client.get("/api/v2/export").bodyAsText()
+                val exported = client.get("/api/v3/export").bodyAsText()
 
                 // then
                 exported shouldNotContain token
@@ -49,11 +49,11 @@ class ImportExportTest :
 
                 // when
                 Pg.truncate("records", "definitions", "source_credentials")
-                client.postJson("/api/v2/import", exported).json().toString() shouldBe """{"created":6,"updated":0,"errors":[]}"""
+                client.postJson("/api/v3/import", exported).json().toString() shouldBe """{"created":6,"updated":0,"errors":[]}"""
 
                 // then
-                client.get("/api/v2/export").bodyAsText() shouldBe exported
-                client.postJson("/api/v2/import", exported).json().toString() shouldBe """{"created":0,"updated":6,"errors":[]}"""
+                client.get("/api/v3/export").bodyAsText() shouldBe exported
+                client.postJson("/api/v3/import", exported).json().toString() shouldBe """{"created":0,"updated":6,"errors":[]}"""
             }
         }
 
@@ -65,7 +65,7 @@ class ImportExportTest :
                 "sources":[{"id":"bad","dataset":"missing"}]}"""
 
                 // when
-                val r = client.postJson("/api/v2/import", bundle)
+                val r = client.postJson("/api/v3/import", bundle)
 
                 // then
                 r.status shouldBe HttpStatusCode.BadRequest
@@ -77,7 +77,7 @@ class ImportExportTest :
                     .map { it.jsonPrimitive.content } shouldBe
                     listOf("source bad: Unknown dataset 'missing'")
                 client
-                    .get("/api/v2/datasets")
+                    .get("/api/v3/datasets")
                     .json()
                     .jsonArray.size shouldBe 0
             }
@@ -90,7 +90,7 @@ class ImportExportTest :
                 val withoutHumidity = """{"id":"temperature","measures":[{"name":"temperature"}],"dimensions":[{"name":"device"}]}"""
 
                 // when
-                val r = client.putJson("/api/v2/datasets/temperature", withoutHumidity)
+                val r = client.putJson("/api/v3/datasets/temperature", withoutHumidity)
 
                 // then
                 r.status shouldBe HttpStatusCode.Conflict
@@ -101,13 +101,13 @@ class ImportExportTest :
                     .jsonArray
                     .map { it.jsonPrimitive.content } shouldBe
                     listOf("temperature/climate", "source temperature")
-                client.putJson("/api/v2/datasets/temperature?force=true", withoutHumidity).status shouldBe HttpStatusCode.OK
+                client.putJson("/api/v3/datasets/temperature?force=true", withoutHumidity).status shouldBe HttpStatusCode.OK
 
                 // given
                 val token =
                     client
                         .postJson(
-                            "/api/v2/sources/temperature/credential",
+                            "/api/v3/sources/temperature/credential",
                             "",
                         ).json()
                         .jsonObject
@@ -120,18 +120,18 @@ class ImportExportTest :
                 )
 
                 // when and then
-                client.delete("/api/v2/datasets/temperature").status shouldBe HttpStatusCode.Conflict
-                client.delete("/api/v2/datasets/temperature?force=true").status shouldBe HttpStatusCode.OK
+                client.delete("/api/v3/datasets/temperature").status shouldBe HttpStatusCode.Conflict
+                client.delete("/api/v3/datasets/temperature?force=true").status shouldBe HttpStatusCode.OK
 
                 // given
-                client.putJson("/api/v2/datasets/temperature", withoutHumidity)
+                client.putJson("/api/v3/datasets/temperature", withoutHumidity)
                 val query =
                     """{"dataset":"temperature","measures":[{"field":"temperature"}],"bucket":"raw",""" +
                         """"from":"2098-01-01T00:00:00Z","to":"2100-01-01T00:00:00Z"}"""
 
                 // when and then
                 client
-                    .postJson("/api/v2/query", query)
+                    .postJson("/api/v3/query", query)
                     .json()
                     .jsonObject
                     .getValue("series")

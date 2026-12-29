@@ -181,7 +181,7 @@ class DefinitionValidationTest :
             val dashboard =
                 Dashboard(
                     id = "home",
-                    visibility = "users",
+                    visibility = "groups",
                     refreshSeconds = 5,
                     variables = listOf(Variable("range", "timeRange"), Variable("device", "dimension")),
                     widgets = listOf(widget("a"), widget("b").copy(w = 12, h = 1)),
@@ -203,7 +203,7 @@ class DefinitionValidationTest :
                 listOf(
                     "version: must be 1",
                     "id: '-home' must match ^[A-Za-z_][A-Za-z0-9_-]{0,62}$",
-                    "visibility: private | users | all",
+                    "visibility: private | groups | all",
                     "refreshSeconds: null or >= 5",
                     "variables: at most one timeRange",
                     "widget a: type must be one of [line, area, bar, stat, gauge, table]",

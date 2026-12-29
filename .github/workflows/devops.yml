@@ -17,7 +17,7 @@ defaults:
 env:
   KUBECONFORM_VERSION: v0.8.0
   CRD_SCHEMAS: https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
-  SECRET_KEYS: DB_PASSWORD ADMIN_PASSWORD OIDC_CLIENT_SECRET NATS_PASSWORD NATS_TOKEN KAFKA_PASSWORD
+  SECRET_KEYS: DB_PASSWORD NATS_PASSWORD NATS_TOKEN KAFKA_PASSWORD
   RELEASE: .devops/helm/release.yaml
 
 jobs:

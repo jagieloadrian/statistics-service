@@ -7,18 +7,17 @@ import io.ktor.server.config.ApplicationConfig
 fun ApplicationConfig.toAppConfig(): AppConfig {
     val problems = mutableListOf<String>()
     val db = dbConfig(problems)
-    val localSignIn = flag("ktor.auth.local", "AUTH_LOCAL", default = true, problems)
     val oidc = oidcConfig(problems)
-    if (!localSignIn && oidc == null) problems += "Enable local sign-in (AUTH_LOCAL=true) or configure OIDC_ISSUER and OIDC_CLIENT_ID"
+    val localUser = localUser(problems)
+    if (oidc != null && localUser != null) problems += "ktor.auth.localUser replaces OIDC, remove one of them"
+    if (oidc == null && localUser == null) problems += "OIDC_ISSUER and OIDC_CLIENT_ID are required"
 
     val config =
         AppConfig(
             db = db,
-            localSignIn = localSignIn,
-            adminEmail = setting("ktor.auth.adminEmail"),
-            adminPassword = setting("ktor.auth.adminPassword"),
             oidc = oidc,
-            corsHosts = setting("ktor.cors.hosts").split(',').map(String::trim).filter(String::isNotEmpty),
+            localUser = localUser,
+            corsHosts = csv("ktor.cors.hosts"),
             trustProxy = flag("ktor.deployment.trustProxy", "TRUST_PROXY", default = false, problems),
             broker = brokerConfig(problems),
         )
@@ -27,6 +26,8 @@ fun ApplicationConfig.toAppConfig(): AppConfig {
 }
 
 internal fun ApplicationConfig.setting(key: String) = propertyOrNull(key)?.getString().orEmpty()
+
+internal fun ApplicationConfig.csv(key: String) = setting(key).split(',').map(String::trim).filter(String::isNotEmpty)
 
 private fun ApplicationConfig.flag(
     key: String,

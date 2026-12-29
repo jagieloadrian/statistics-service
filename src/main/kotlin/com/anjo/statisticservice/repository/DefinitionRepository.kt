@@ -16,6 +16,7 @@ import org.jetbrains.exposed.v1.core.castTo
 import org.jetbrains.exposed.v1.core.coalesce
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.exists
+import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.intLiteral
 import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.datetime.CurrentTimestamp
@@ -64,12 +65,12 @@ object DefinitionRepository {
             .visibleTo(Kind.DASHBOARD, u)
             .empty()
 
-    fun ownerId(dashboardId: String): Long? =
+    fun ownerSub(dashboardId: String): String? =
         Definitions
-            .select(Definitions.ownerId)
+            .select(Definitions.ownerSub)
             .where { key(Kind.DASHBOARD, dashboardId) }
             .singleOrNull()
-            ?.get(Definitions.ownerId)
+            ?.get(Definitions.ownerSub)
 
     fun <T> get(
         kind: Kind,
@@ -87,15 +88,15 @@ object DefinitionRepository {
         id: String,
         body: T,
         ser: KSerializer<T>,
-        ownerId: Long?,
+        ownerSub: String?,
     ): Boolean {
         val created = Definitions.selectAll().where { key(kind, id) }.empty()
-        Definitions.upsert(onUpdateExclude = listOf(Definitions.ownerId)) {
+        Definitions.upsert(onUpdateExclude = listOf(Definitions.ownerSub)) {
             it[orgId] = Db.ORG
             it[this.kind] = kind.key
             it[this.id] = id
             it[this.body] = definitionJson.encodeToString(ser, body)
-            it[this.ownerId] = ownerId
+            it[this.ownerSub] = ownerSub
             it[updatedAt] = CurrentTimestamp
         }
         return created
@@ -123,8 +124,8 @@ object DefinitionRepository {
         val shared =
             DashboardShares.select(intLiteral(1)).where {
                 (DashboardShares.orgId eq Definitions.orgId) and (DashboardShares.dashboardId eq Definitions.id) and
-                    (DashboardShares.userId eq u.id)
+                    (DashboardShares.groupName inList u.teams)
             }
-        return andWhere { (visibility eq "all") or (Definitions.ownerId eq u.id) or ((visibility eq "users") and exists(shared)) }
+        return andWhere { (visibility eq "all") or (Definitions.ownerSub eq u.sub) or ((visibility eq "groups") and exists(shared)) }
     }
 }

@@ -33,12 +33,9 @@ spec:
     env:
       DB_URL: jdbc:postgresql://postgres.apps.svc.cluster.local:5432/statistics?currentSchema=statistics
       DB_USER: statistics
-      ADMIN_EMAIL: admin@home.arpa
-      AUTH_LOCAL: "true"
-      OIDC_ISSUER: ""
-      OIDC_CLIENT_ID: ""
-      OIDC_NAME: SSO
-      CORS_HOSTS: statistics.home.arpa
+      OIDC_ISSUER: https://auth.${DOMAIN}/application/o/statistics/
+      OIDC_CLIENT_ID: statistics
+      CORS_HOSTS: statistics.home.arpa,statistics.${DOMAIN}
       TRUST_PROXY: "true"
       LOG_FORMAT: json
       BROKER: jetstream

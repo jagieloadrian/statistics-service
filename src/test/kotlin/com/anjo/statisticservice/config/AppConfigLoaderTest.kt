@@ -1,6 +1,7 @@
 package com.anjo.statisticservice.config
 
 import com.anjo.statisticservice.model.DbConfig
+import com.anjo.statisticservice.model.LocalUser
 import com.anjo.statisticservice.model.OidcConfig
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
@@ -18,44 +19,33 @@ class AppConfigLoaderTest :
         fun problems(vararg settings: Pair<String, String>) =
             shouldThrow<IllegalStateException> { MapApplicationConfig(*settings).toAppConfig() }.message.orEmpty()
 
-        test("database settings alone give local sign-in without OIDC, CORS or proxy trust") {
+        val oidc = arrayOf("ktor.auth.oidc.issuer" to "https://id.example.com/o/statistics/", "ktor.auth.oidc.clientId" to "statistics")
+
+        test("database and provider settings are enough, CORS and proxy trust stay off") {
             // when
-            val config = load()
+            val config = load(*oidc)
 
             // then
             config.db shouldBe DbConfig("jdbc:postgresql://db/stats", "stats", "")
-            config.localSignIn shouldBe true
-            config.oidc shouldBe null
+            config.oidc shouldBe OidcConfig("https://id.example.com/o/statistics/", "statistics")
+            config.localUser shouldBe null
             config.corsHosts shouldBe emptyList()
             config.trustProxy shouldBe false
-            config.adminEmail shouldBe ""
         }
 
-        test("every setting is read, the provider name defaults to SSO and CORS hosts are trimmed") {
-            // when
-            val config =
-                load(
-                    "ktor.auth.local" to "false",
-                    "ktor.auth.adminEmail" to "root@example.com",
-                    "ktor.auth.adminPassword" to "secret-password",
-                    "ktor.auth.oidc.issuer" to "https://id.example.com/realms/home",
-                    "ktor.auth.oidc.clientId" to "stats",
-                    "ktor.auth.oidc.clientSecret" to "s3cret",
-                    "ktor.auth.oidc.name" to " ",
-                    "ktor.cors.hosts" to " ui.example.com, ,localhost:3000 ",
-                    "ktor.deployment.trustProxy" to "true",
-                )
+        test("CORS hosts and local groups are trimmed") {
+            load(*oidc, "ktor.cors.hosts" to " ui.example.com, ,localhost:3000 ").corsHosts shouldBe
+                listOf("ui.example.com", "localhost:3000")
+            load("ktor.auth.localUser.name" to "me", "ktor.auth.localUser.groups" to "statistics-viewer, x").localUser shouldBe
+                LocalUser("me", listOf("statistics-viewer", "x"))
+        }
 
-            // then
-            config.localSignIn shouldBe false
-            config.adminEmail shouldBe "root@example.com"
-            config.adminPassword shouldBe "secret-password"
-            config.oidc shouldBe OidcConfig("https://id.example.com/realms/home", "stats", "s3cret", "SSO")
-            config.corsHosts shouldBe listOf("ui.example.com", "localhost:3000")
-            config.trustProxy shouldBe true
-            load("ktor.auth.oidc.issuer" to "http://id.local", "ktor.auth.oidc.clientId" to "c", "ktor.auth.oidc.name" to "Keycloak")
-                .oidc
-                ?.name shouldBe "Keycloak"
+        test("without a provider the service refuses to start, a local user is the only replacement") {
+            problems(*db) shouldContain "OIDC_ISSUER and OIDC_CLIENT_ID are required"
+            problems(*db, *oidc, "ktor.auth.localUser.name" to "me", "ktor.auth.localUser.groups" to "statistics-admin") shouldContain
+                "ktor.auth.localUser replaces OIDC, remove one of them"
+            problems(*db, "ktor.auth.localUser.name" to "me", "ktor.auth.localUser.groups" to "family") shouldContain
+                "ktor.auth.localUser.groups needs a statistics role group"
         }
 
         test("all problems are reported together") {
@@ -64,7 +54,6 @@ class AppConfigLoaderTest :
                 problems(
                     "ktor.db.url" to "jdbc:mysql://db/stats",
                     "ktor.db.user" to " ",
-                    "ktor.auth.local" to "yes",
                     "ktor.auth.oidc.issuer" to "https://id.example.com",
                     "ktor.deployment.trustProxy" to "1",
                 )
@@ -72,7 +61,6 @@ class AppConfigLoaderTest :
             // then
             message shouldContain "DB_URL must be a jdbc:postgresql:// URL"
             message shouldContain "DB_USER is required"
-            message shouldContain "AUTH_LOCAL must be true or false"
             message shouldContain "OIDC_ISSUER and OIDC_CLIENT_ID must be set together"
             message shouldContain "TRUST_PROXY must be true or false"
             problems(*db, "ktor.auth.oidc.clientId" to "stats") shouldContain "OIDC_ISSUER and OIDC_CLIENT_ID must be set together"
@@ -85,10 +73,5 @@ class AppConfigLoaderTest :
                         "OIDC_ISSUER must be an absolute http(s) URL"
                 }
             }
-        }
-
-        test("local sign-in off needs a provider") {
-            problems(*db, "ktor.auth.local" to "false") shouldContain
-                "Enable local sign-in (AUTH_LOCAL=true) or configure OIDC_ISSUER and OIDC_CLIENT_ID"
         }
     })

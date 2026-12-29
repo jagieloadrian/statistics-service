@@ -9,22 +9,22 @@ import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.select
 
 object DashboardShareRepository {
-    fun userIds(dashboardId: String): List<Long> =
+    fun groups(dashboardId: String): List<String> =
         DashboardShares
-            .select(DashboardShares.userId)
+            .select(DashboardShares.groupName)
             .where { of(dashboardId) }
-            .orderBy(DashboardShares.userId)
-            .map { it[DashboardShares.userId] }
+            .orderBy(DashboardShares.groupName)
+            .map { it[DashboardShares.groupName] }
 
     fun replace(
         dashboardId: String,
-        userIds: List<Long>,
+        groups: List<String>,
     ) {
         delete(dashboardId)
-        DashboardShares.batchInsert(userIds.distinct()) { u ->
+        DashboardShares.batchInsert(groups.distinct()) { group ->
             this[DashboardShares.orgId] = Db.ORG
             this[DashboardShares.dashboardId] = dashboardId
-            this[DashboardShares.userId] = u
+            this[DashboardShares.groupName] = group
         }
     }
 

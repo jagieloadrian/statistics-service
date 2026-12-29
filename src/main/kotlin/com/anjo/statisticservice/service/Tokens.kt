@@ -8,8 +8,8 @@ private const val TOKEN_BYTES = 32
 
 fun newToken(): String = base64Url(randomBytes(TOKEN_BYTES))
 
-fun base64Url(bytes: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+private fun base64Url(bytes: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
 
 fun sha256(value: String): ByteArray = MessageDigest.getInstance("SHA-256").digest(value.toByteArray())
 
-internal fun randomBytes(count: Int) = ByteArray(count).also(SecureRandom()::nextBytes)
+private fun randomBytes(count: Int) = ByteArray(count).also(SecureRandom()::nextBytes)

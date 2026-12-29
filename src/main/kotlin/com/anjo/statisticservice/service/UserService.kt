@@ -1,67 +1,23 @@
 package com.anjo.statisticservice.service
 
 import com.anjo.statisticservice.db.Db
-import com.anjo.statisticservice.exception.conflict
-import com.anjo.statisticservice.exception.notFound
-import com.anjo.statisticservice.model.ADMIN
 import com.anjo.statisticservice.model.Prefs
 import com.anjo.statisticservice.model.User
-import com.anjo.statisticservice.repository.UserRepository
+import com.anjo.statisticservice.model.UserPrincipal
+import com.anjo.statisticservice.repository.UserPrefsRepository
 
 class UserService(
     private val db: Db,
 ) {
-    suspend fun user(id: Long): User = db.tx { UserRepository.find(id) } ?: throw unknownUser(id)
-
-    suspend fun users(): List<User> = db.tx { UserRepository.list() }
+    suspend fun user(principal: UserPrincipal): User = principal.toUser(db.tx { UserPrefsRepository.find(principal.sub) } ?: Prefs())
 
     suspend fun setPrefs(
-        id: Long,
+        principal: UserPrincipal,
         prefs: Prefs,
     ): User {
-        db.tx { UserRepository.setPrefs(id, prefs) }
-        return user(id)
+        db.tx { UserPrefsRepository.upsert(principal.sub, prefs) }
+        return principal.toUser(prefs)
     }
 
-    suspend fun createUser(
-        email: String,
-        name: String,
-        role: String,
-        password: String,
-    ): User {
-        val normalized = normalizeEmail(email)
-        val hash = Passwords.hash(password)
-        val id =
-            db.tx {
-                if (UserRepository.findByEmail(normalized) != null) throw conflict("email: already in use")
-                UserRepository.insert(normalized, name, role, hash)
-            }
-        return user(id)
-    }
-
-    suspend fun updateUser(
-        id: Long,
-        name: String?,
-        role: String?,
-    ): User {
-        db.tx {
-            val current = UserRepository.find(id) ?: throw unknownUser(id)
-            if (current.role == ADMIN && role != null && role != ADMIN) requireAnotherAdmin()
-            UserRepository.update(id, name ?: current.name, role ?: current.role)
-        }
-        return user(id)
-    }
-
-    suspend fun deleteUser(id: Long) =
-        db.tx {
-            val current = UserRepository.find(id) ?: throw unknownUser(id)
-            if (current.role == ADMIN) requireAnotherAdmin()
-            UserRepository.delete(id)
-        }
-
-    private fun requireAnotherAdmin() {
-        if (UserRepository.count(ADMIN) <= 1) throw conflict("The last admin cannot be demoted or deleted")
-    }
+    private fun UserPrincipal.toUser(prefs: Prefs) = User(sub, email, name, role, teams, prefs)
 }
-
-internal fun unknownUser(id: Long) = notFound("Unknown user $id")

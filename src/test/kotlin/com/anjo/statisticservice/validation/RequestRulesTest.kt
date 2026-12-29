@@ -4,13 +4,7 @@ import com.anjo.statisticservice.controller.configureStatusPages
 import com.anjo.statisticservice.model.Prefs
 import com.anjo.statisticservice.model.Query
 import com.anjo.statisticservice.model.definitionJson
-import com.anjo.statisticservice.model.dto.LoginRequest
-import com.anjo.statisticservice.model.dto.NewUser
-import com.anjo.statisticservice.model.dto.OidcLoginRequest
-import com.anjo.statisticservice.model.dto.OidcStartRequest
-import com.anjo.statisticservice.model.dto.PasswordChange
 import com.anjo.statisticservice.model.dto.Shares
-import com.anjo.statisticservice.model.dto.UserUpdate
 import com.anjo.statisticservice.testutils.json
 import com.anjo.statisticservice.testutils.postJson
 import io.kotest.core.spec.style.FunSpec
@@ -44,12 +38,6 @@ private fun rules(block: suspend HttpClient.() -> Unit) =
             configureStatusPages()
             configureRequestValidation()
             routing {
-                accept<LoginRequest>("/login")
-                accept<OidcStartRequest>("/oidc/start")
-                accept<OidcLoginRequest>("/oidc/login")
-                accept<PasswordChange>("/password")
-                accept<NewUser>("/users")
-                accept<UserUpdate>("/user")
                 accept<Prefs>("/prefs")
                 accept<Shares>("/shares")
                 accept<Query>("/query")
@@ -77,43 +65,6 @@ private fun long(n: Int) = "x".repeat(n)
 
 class RequestRulesTest :
     FunSpec({
-        test("sign-in requests must fit their length limits") {
-            rules {
-                reasons("/login", """{"email":"a@b.c","password":"x"}""") shouldBe emptyList()
-                reasons("/login", """{"email":"${long(255)}","password":"${long(1025)}"}""") shouldBe
-                    listOf("email: required, at most 254 characters", "password: required, at most 1024 characters")
-                reasons("/oidc/start", """{"redirectUri":"https://app.example.com/cb"}""") shouldBe emptyList()
-                reasons("/oidc/start", """{"redirectUri":"https://app.example.com/${long(2048)}"}""") shouldBe
-                    listOf("redirectUri: absolute URI of at most 2048 characters")
-                reasons("/oidc/start", """{"redirectUri":"https://bad host/cb"}""") shouldBe
-                    listOf("redirectUri: absolute URI of at most 2048 characters")
-                reasons("/oidc/login", """{"code":"c","codeVerifier":"v","redirectUri":"https://app/cb"}""") shouldBe emptyList()
-                reasons("/oidc/login", """{"code":" ","codeVerifier":"","redirectUri":"cb"}""") shouldBe
-                    listOf(
-                        "code: required, at most 2048 characters",
-                        "codeVerifier: required, at most 128 characters",
-                        "redirectUri: absolute URI of at most 2048 characters",
-                    )
-                reasons("/oidc/login", """{"code":"${long(2049)}","codeVerifier":"${long(129)}","redirectUri":"https://app/cb"}""") shouldBe
-                    listOf("code: required, at most 2048 characters", "codeVerifier: required, at most 128 characters")
-            }
-        }
-
-        test("passwords and users are checked field by field") {
-            rules {
-                reasons("/password", """{"current":"old","new":"0123456789"}""") shouldBe emptyList()
-                reasons("/password", """{"current":"","new":"${long(1025)}"}""") shouldBe
-                    listOf("current: required", "password: at least 10 characters, at most 1024")
-                reasons("/users", """{"email":"a@b.c","role":"viewer","password":"0123456789"}""") shouldBe emptyList()
-                reasons("/users", """{"email":"${long(250)}@b.cd","name":"${long(201)}","role":"admin","password":"0123456789"}""") shouldBe
-                    listOf("email: not an email address", "name: at most 200 characters")
-                reasons("/user", "{}") shouldBe emptyList()
-                reasons("/user", """{"name":"Ann","role":"editor"}""") shouldBe emptyList()
-                reasons("/user", """{"name":"${long(201)}","role":"boss"}""") shouldBe
-                    listOf("name: at most 200 characters", "role: admin | editor | viewer")
-            }
-        }
-
         test("preferences need a known time zone and short dashboard ids") {
             rules {
                 reasons("/prefs", "{}") shouldBe emptyList()
@@ -126,8 +77,11 @@ class RequestRulesTest :
                         "favourites: at most 200",
                         "favourites: ids of at most 63 characters",
                     )
-                reasons("/shares", """{"userIds":[1,2]}""") shouldBe emptyList()
-                reasons("/shares", """{"userIds":[1,-2]}""") shouldBe listOf("userIds: must be positive")
+                reasons("/shares", """{"groups":["statistics-team-family"]}""") shouldBe emptyList()
+                reasons("/shares", """{"groups":["family","statistics-admin","statistics-team-"]}""") shouldBe
+                    listOf("groups: only statistics-team-<name> groups")
+                val groups = List(51) { "\"statistics-team-$it\"" }.joinToString(",")
+                reasons("/shares", """{"groups":[$groups]}""") shouldBe listOf("groups: at most 50")
             }
         }
 

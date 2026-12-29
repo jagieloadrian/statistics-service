@@ -28,7 +28,7 @@ class DefinitionRoutesTest :
 
                 // when and then
                 client
-                    .get("/api/v2/datasets")
+                    .get("/api/v3/datasets")
                     .json()
                     .jsonArray
                     .map {
@@ -38,29 +38,29 @@ class DefinitionRoutesTest :
                     } shouldBe
                     listOf("climate")
                 client
-                    .get("/api/v2/sources/climate")
+                    .get("/api/v3/sources/climate")
                     .json()
                     .jsonObject
                     .getValue("dataset")
                     .jsonPrimitive.content shouldBe "climate"
-                client.get("/api/v2/sources/climate").bodyAsText() shouldNotContain "token"
+                client.get("/api/v3/sources/climate").bodyAsText() shouldNotContain "token"
 
                 // when and then
-                client.delete("/api/v2/sources/climate").status shouldBe HttpStatusCode.OK
-                client.get("/api/v2/sources/climate").status shouldBe HttpStatusCode.NotFound
-                client.delete("/api/v2/datasets/climate").status shouldBe HttpStatusCode.OK
-                client.delete("/api/v2/datasets/climate").status shouldBe HttpStatusCode.NotFound
+                client.delete("/api/v3/sources/climate").status shouldBe HttpStatusCode.OK
+                client.get("/api/v3/sources/climate").status shouldBe HttpStatusCode.NotFound
+                client.delete("/api/v3/datasets/climate").status shouldBe HttpStatusCode.OK
+                client.delete("/api/v3/datasets/climate").status shouldBe HttpStatusCode.NotFound
             }
         }
 
         test("invalid references and mismatched ids give 400") {
             testApp {
-                client.putJson("/api/v2/sources/climate", CLIMATE_SOURCE).status shouldBe HttpStatusCode.BadRequest
-                client.putJson("/api/v2/datasets/climate", CLIMATE_DATASET)
-                client.putJson("/api/v2/sources/climate", CLIMATE_SOURCE.replace("\"humidity\":{", "\"pressure\":{")).status shouldBe
+                client.putJson("/api/v3/sources/climate", CLIMATE_SOURCE).status shouldBe HttpStatusCode.BadRequest
+                client.putJson("/api/v3/datasets/climate", CLIMATE_DATASET)
+                client.putJson("/api/v3/sources/climate", CLIMATE_SOURCE.replace("\"humidity\":{", "\"pressure\":{")).status shouldBe
                     HttpStatusCode.BadRequest
-                client.putJson("/api/v2/datasets/other", CLIMATE_DATASET).status shouldBe HttpStatusCode.BadRequest
-                client.putJson("/api/v2/sources/climate", PUBSUB_CLIMATE_SOURCE.replace("pubsub", "grpc")).status shouldBe
+                client.putJson("/api/v3/datasets/other", CLIMATE_DATASET).status shouldBe HttpStatusCode.BadRequest
+                client.putJson("/api/v3/sources/climate", PUBSUB_CLIMATE_SOURCE.replace("pubsub", "grpc")).status shouldBe
                     HttpStatusCode.BadRequest
             }
         }
@@ -74,7 +74,7 @@ class DefinitionRoutesTest :
                 val ok =
                     client
                         .postJson(
-                            "/api/v2/sources/climate/mapping-test",
+                            "/api/v3/sources/climate/mapping-test",
                             """{"payload":{"deviceId":"pico-1","timestamp":"2026-10-27T10:00:00Z","temperature":21}}""",
                         ).json()
                         .jsonObject
@@ -92,7 +92,7 @@ class DefinitionRoutesTest :
                 val bad =
                     client
                         .postJson(
-                            "/api/v2/sources/climate/mapping-test",
+                            "/api/v3/sources/climate/mapping-test",
                             """{"payload":{"deviceId":"pico-1","timestamp":"2026-10-27T10:00:00Z"}}""",
                         ).json()
                         .jsonObject
@@ -106,7 +106,7 @@ class DefinitionRoutesTest :
                     """{"dataset":"climate","measures":[{"field":"temperature"}],"bucket":"raw",""" +
                         """"from":"2026-10-27T00:00:00Z","to":"2026-10-28T00:00:00Z"}"""
                 client
-                    .postJson("/api/v2/query", query)
+                    .postJson("/api/v3/query", query)
                     .json()
                     .jsonObject
                     .getValue("series")
@@ -122,7 +122,7 @@ class DefinitionRoutesTest :
                 // when
                 val second =
                     client
-                        .postJson("/api/v2/sources/climate/credential", "")
+                        .postJson("/api/v3/sources/climate/credential", "")
                         .json()
                         .jsonObject
                         .getValue("token")
@@ -130,7 +130,7 @@ class DefinitionRoutesTest :
 
                 // then
                 second shouldNotBe first
-                client.postJson("/api/v2/sources/nope/credential", "").status shouldBe HttpStatusCode.NotFound
+                client.postJson("/api/v3/sources/nope/credential", "").status shouldBe HttpStatusCode.NotFound
             }
         }
     })

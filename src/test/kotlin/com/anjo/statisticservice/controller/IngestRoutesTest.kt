@@ -31,9 +31,9 @@ const val PUBSUB_CLIMATE_SOURCE = """{"channel":{"type":"pubsub"},"id":"climate"
   "dims":{"device":{"path":"deviceId"}},"vals":{"temperature":{"path":"temperature"}}}]}"""
 
 suspend fun HttpClient.climateSource(source: String = CLIMATE_SOURCE): String {
-    putJson("/api/v2/datasets/climate", CLIMATE_DATASET).status shouldBe HttpStatusCode.OK
-    putJson("/api/v2/sources/climate", source).status shouldBe HttpStatusCode.OK
-    return postJson("/api/v2/sources/climate/credential", "")
+    putJson("/api/v3/datasets/climate", CLIMATE_DATASET).status shouldBe HttpStatusCode.OK
+    putJson("/api/v3/sources/climate", source).status shouldBe HttpStatusCode.OK
+    return postJson("/api/v3/sources/climate/credential", "")
         .json()
         .jsonObject
         .getValue("token")
@@ -72,7 +72,7 @@ class IngestRoutesTest :
                 // when and then
                 suspend fun values(query: String) =
                     client
-                        .get("/api/v2/datasets/climate/dimensions/device/values$query")
+                        .get("/api/v3/datasets/climate/dimensions/device/values$query")
                         .json()
                         .jsonArray
                         .map {
@@ -97,7 +97,7 @@ class IngestRoutesTest :
                 anonymous.postJson("/api/v2/ingest/climate", payload).status shouldBe HttpStatusCode.Unauthorized
 
                 // when
-                client.postJson("/api/v2/sources/climate/credential", "")
+                client.postJson("/api/v3/sources/climate/credential", "")
 
                 // then
                 client.postJson("/api/v2/ingest/climate", payload, old).status shouldBe HttpStatusCode.Unauthorized
@@ -124,7 +124,7 @@ class IngestRoutesTest :
                     "vals.temperature: missing at path 'temperature'"
 
                 // then
-                val status = client.get("/api/v2/sources/climate/status").json().jsonObject
+                val status = client.get("/api/v3/sources/climate/status").json().jsonObject
                 status
                     .getValue("rejected")
                     .jsonObject
@@ -156,7 +156,7 @@ class IngestRoutesTest :
             testApp {
                 // given
                 val token = client.climateSource()
-                client.putJson("/api/v2/sources/climate", CLIMATE_SOURCE.replaceFirst("{", """{"paused":true,"""))
+                client.putJson("/api/v3/sources/climate", CLIMATE_SOURCE.replaceFirst("{", """{"paused":true,"""))
 
                 // when
                 val r = client.postJson("/api/v2/ingest/climate", payload, token)
