@@ -1,8 +1,20 @@
 # Project Status
 
-Updated 2026-11-13. Features: [spec 004 universal stats platform](specs/004-universal-stats-platform/spec.md)
+Updated 2026-12-29. Features: [spec 004 universal stats platform](specs/004-universal-stats-platform/spec.md)
 (tasks: [tasks.md](specs/004-universal-stats-platform/tasks.md)), [spec 005 OIDC sign-in](specs/005-oidc-login/spec.md)
-(tasks: [tasks.md](specs/005-oidc-login/tasks.md)).
+(tasks: [tasks.md](specs/005-oidc-login/tasks.md)), [spec 006 identity from Authentik tokens](specs/006-authentik-identity/spec.md)
+(tasks: [tasks.md](specs/006-authentik-identity/tasks.md)).
+
+## In progress: Authentik sign-in (2026-12-29)
+
+Built on `feature-18/authentik-tokens` (this repo) and `feature-14/authentik-sign-in` (Statistics-UI), client on
+`feature-21/statistics-oidc-client` (homelab-infra). Nothing is merged or deployed.
+
+- No user table: identity, role and teams come from the access token on every request; `/api/v3` for people,
+  `/api/v2/ingest` unchanged. Dashboards are shared with `statistics-team-*` groups.
+- `bearer` instead of Ktor's `jwt` provider, which would turn 403 and 503 into 401.
+- Access tokens last 15 minutes without a refresh token, so people click through sign-in again after that.
+- Next: cutover by [quickstart.md](specs/006-authentik-identity/quickstart.md), one release later V4 drops the old tables.
 
 ## Completed
 

@@ -1,6 +1,7 @@
 # Plan: Authentik as the identity provider for StatisticsService
 
-Status: plan, nothing built. Standard: `general/04-backend` (Identity and roles). Related: Statistics-UI
+Status: built, not deployed. Spec: [006](../specs/006-authentik-identity/spec.md), cutover:
+[quickstart.md](../specs/006-authentik-identity/quickstart.md). Standard: `general/04-backend` (Identity and roles). Related: Statistics-UI
 `docs/authentik-plan.md`, homelab-infra `docs/authentik.md`.
 
 ## Where we are
@@ -72,7 +73,7 @@ Left for the live cluster:
 ## Phase 1: Backend (spec 006)
 
 1. Constitution, major version: it now requires app-managed roles and a working app without an IdP. Both go.
-2. Verify tokens with Ktor `jwt`, `java-jwt` and `jwks-rsa`: signature, `iss`, `aud`, `exp`, `nbf`. JWKS cached,
+2. Verify tokens with Ktor `bearer`, `java-jwt` and `jwks-rsa`: signature, `iss`, `aud`, `exp`, `nbf`. JWKS cached,
    refreshed on an unknown `kid`. Bad or missing token 401, no role 403, both with the shared error body.
 3. One function maps groups to role and teams. The principal is `sub`, role, teams, name, e-mail.
 4. Migration V3 only adds: `user_prefs`, `owner_sub`, `dashboard_group_shares`, visibility `users` to `groups`.
