@@ -86,7 +86,7 @@ Left for the live cluster:
 
 1. Take a database dump and try V3 on a copy.
 2. Release backend and UI together, then check web and desktop sign-in and one shared dashboard.
-3. One release later, V5 drops `users`, `auth_tokens`, `dashboard_shares` and `owner_id`.
+3. One release later, a migration drops `users`, `auth_tokens`, `dashboard_shares` and `owner_id`.
 4. Delete the Authelia compose, old env keys and Vault keys. Update README, `api-v2.md` and PROJECT-STATUS.
 
 ## What existing users lose

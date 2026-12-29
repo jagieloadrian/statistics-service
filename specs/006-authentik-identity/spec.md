@@ -43,4 +43,4 @@ spec 005. Constitution 3.0.0.
 
 - **SC-001**: A role change is visible within one token lifetime (15 minutes).
 - **SC-002**: No device or collector needs a change.
-- **SC-003**: The database holds no credential of a person once V5 has run.
+- **SC-003**: The database holds no credential of a person once the clean-up migration has run.

@@ -14,7 +14,7 @@ Built on `feature-18/authentik-tokens` (this repo) and `feature-14/authentik-sig
   `/api/v2/ingest` unchanged. Dashboards are shared with `statistics-team-*` groups.
 - `bearer` instead of Ktor's `jwt` provider, which would turn 403 and 503 into 401.
 - Access tokens last 15 minutes without a refresh token, so people click through sign-in again after that.
-- Next: cutover by [quickstart.md](specs/006-authentik-identity/quickstart.md), one release later V5 drops the old tables.
+- Next: cutover by [quickstart.md](specs/006-authentik-identity/quickstart.md), one release later a migration drops the old tables.
 
 ## Completed
 
@@ -162,8 +162,9 @@ are shared with `statistics-team-*` groups. No transition mode. The web UI needs
 ## Next steps
 
 1. Cutover to Authentik, see "In progress" above.
-2. Query speed (`feature-19/query-speed`): V4 adds a dimension index and planner statistics. Rollups for SC-004 wait for
-   a decision, see [spec 007](specs/007-query-speed/spec.md).
+2. Query speed: indexes (`feature-19/query-speed`, V4) and hourly rollups (`feature-23/hourly-rollups`, V5) are ready to
+   deploy. SC-004 met on the laptop: 8 parallel 30-day charts on 5 M records in 0.9 s. With more than about 2 million
+   existing records raise the startup probe first, see [spec 007](specs/007-query-speed/spec.md).
 3. Prometheus: `metrics: true` in `release.yaml` works once homelab-infra `feature-22/app-metrics` is merged.
 4. Devices: code is on `feature-3/statistics-ingest-v2` (PicoProjectsPythong) and in `LedMatrix`. Left: source tokens into
    `env.json` / `STATISTICS_TOKEN`, flashing, a check on the hardware.

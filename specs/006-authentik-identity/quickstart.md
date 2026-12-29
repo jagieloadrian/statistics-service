@@ -81,7 +81,7 @@ Keep the old Vault keys until step 5.
 
 ## 5. One release later
 
-Add `V5__drop_local_identity.sql`. From then on rollback needs the dump.
+Add `V<next>__drop_local_identity.sql`. From then on rollback needs the dump.
 
 ```sql
 ALTER TABLE definitions DROP COLUMN owner_id;
