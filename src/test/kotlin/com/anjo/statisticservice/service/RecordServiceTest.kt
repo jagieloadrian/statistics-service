@@ -115,6 +115,16 @@ class RecordServiceTest :
             q("1h", *aggs).cells() shouldBe listOf(listOf(listOf("2026-10-27T10:00:00Z", "3", "9.0", "3.0", "1.0", "5.0", "1.0", "5.0")))
         }
 
+        test("daily buckets start at midnight UTC in any database time zone") {
+            store.insert(listOf(rec(0, "a", 1.0)))
+            q("1d", QueryMeasure("temp", "avg")).cells() shouldBe listOf(listOf(listOf("2026-10-27T00:00:00Z", "1.0")))
+        }
+
+        test("a filter without allowed values matches nothing") {
+            store.insert(listOf(rec(0, "a", 1.0)))
+            q("raw", QueryMeasure("temp"), filter = mapOf("device" to emptyList())).cells() shouldBe emptyList()
+        }
+
         test("groupBy and filter make one series per allowed value, none gives one row") {
             // given
             store.insert(listOf(rec(0, "a", 1.0), rec(1, "a", 3.0), rec(2, "b", 10.0), rec(3, "c", 99.0)))

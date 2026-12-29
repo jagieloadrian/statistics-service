@@ -18,20 +18,22 @@ import com.anjo.statisticservice.service.mapping.Expr
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
+import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.count
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greaterEq
-import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.max
 import org.jetbrains.exposed.v1.core.min
+import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.jdbc.andWhere
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insertIgnore
 import org.jetbrains.exposed.v1.jdbc.select
+import org.jetbrains.exposed.v1.json.contains
 import java.sql.Timestamp
 import kotlin.time.Instant
 import kotlin.time.toKotlinInstant
@@ -94,7 +96,7 @@ object RecordRepository {
         val time =
             when {
                 raw -> Records.ts
-                bucketSeconds != null -> Sql("date_bin('$bucketSeconds seconds'::interval, ts, TIMESTAMPTZ '1970-01-01')")
+                bucketSeconds != null -> Sql("date_bin('$bucketSeconds seconds'::interval, ts, TIMESTAMPTZ '1970-01-01 00:00:00+00')")
                 else -> null
             }
         val timeColumn = listOfNotNull(time)
@@ -104,12 +106,17 @@ object RecordRepository {
             Records
                 .select(select)
                 .where { of(ds.id) and (Records.ts greaterEq from) and (Records.ts less to) }
-        q.filter.forEach { (k, v) -> query.andWhere { DimText(k) inList v } }
+        q.filter.forEach { (dim, values) -> query.andWhere { isAnyOf(dim, values) } }
         if (!raw && (timeColumn + groups).isNotEmpty()) query.groupBy(*(timeColumn + groups).toTypedArray())
         query.orderBy(*(groups + timeColumn).map { it to SortOrder.ASC }.toTypedArray())
         limit?.let(query::limit)
         return query.map { row -> select.map { json(row[it]) } }
     }
+
+    private fun isAnyOf(
+        dim: String,
+        values: List<String>,
+    ): Op<Boolean> = values.map<String, Op<Boolean>> { Records.dims.contains(mapOf(dim to it)) }.reduceOrNull { a, b -> a or b } ?: Op.FALSE
 
     private fun measureSql(
         m: QueryMeasure,
