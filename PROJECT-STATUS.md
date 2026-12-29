@@ -14,7 +14,7 @@ Built on `feature-18/authentik-tokens` (this repo) and `feature-14/authentik-sig
   `/api/v2/ingest` unchanged. Dashboards are shared with `statistics-team-*` groups.
 - `bearer` instead of Ktor's `jwt` provider, which would turn 403 and 503 into 401.
 - Access tokens last 15 minutes without a refresh token, so people click through sign-in again after that.
-- Next: cutover by [quickstart.md](specs/006-authentik-identity/quickstart.md), one release later V4 drops the old tables.
+- Next: cutover by [quickstart.md](specs/006-authentik-identity/quickstart.md), one release later V5 drops the old tables.
 
 ## Completed
 
@@ -161,24 +161,14 @@ are shared with `statistics-team-*` groups. No transition mode. The web UI needs
 
 ## Next steps
 
-Authentik first: client in homelab-infra (phase 0), then spec 006 with the backend, then the UI, released together.
-The Authelia checks in item 0 below are obsolete.
-
-First, homelab rollout: real Postgres host in `.devops/helm/release.yaml` (`values.env`), secrets in Vault
-`secret/apps/statistics-service` (`vault kv put`), register the OIDC client
-(`http://statistics.home.arpa/`). Prometheus scraping needs an AuthorizationPolicy rule for the scraper.
-
-0. OIDC manual checks (spec 005 quickstart §1–§6, T034): `/etc/hosts` entry `127.0.0.1 auth.example.com`,
-   generate Authelia secrets (`.devops/authelia-compose/README.md`), then web sign-in as admin/alice,
-   role change, cancel at Authelia, `AUTH_LOCAL=false`, provider down, and the desktop browser flow.
-1. Manual UI run of quickstart §4/§5 in the desktop app against a live backend (T078). The sign-in,
-   prefs, users and shares screens have not been exercised end to end yet.
-2. Follow-up spec for query speed (SC-004): hourly pre-aggregation or TimescaleDB continuous aggregates.
-3. Desktop app crashed Xorg on close (RENDER segfault, Intel+NVIDIA PRIME on X11): `sun.java2d.xrender=false`
-   is now set in `main()`, so it also applies under jvmRun/hot reload; still needs a manual close test.
-   Kotest on js/wasm needs the `io.kotest` plugin + KSP (tests compile, not discovered yet).
-4. Reprogram the RPi devices (quickstart §7): new URL `/api/v2/ingest/{temperature|epidemic}` + header.
-5. US5 channels: pub/sub done; pull and gRPC only when a real producer exists. Homelab: `BROKER=jetstream` +
+1. Cutover to Authentik, see "In progress" above.
+2. Query speed (`feature-19/query-speed`): V4 adds a dimension index and planner statistics. Rollups for SC-004 wait for
+   a decision, see [spec 007](specs/007-query-speed/spec.md).
+3. Prometheus: `metrics: true` in `release.yaml` works once homelab-infra `feature-22/app-metrics` is merged.
+4. Devices: code is on `feature-3/statistics-ingest-v2` (PicoProjectsPythong) and in `LedMatrix`. Left: source tokens into
+   `env.json` / `STATISTICS_TOKEN`, flashing, a check on the hardware.
+   MicroPython's `urequests` speaks HTTP/1.0, which the gateway refuses with 426.
+5. Manual UI run of spec 004 quickstart §4/§5 in the desktop app against a live backend (T078), including closing the
+   window: it once crashed Xorg, `sun.java2d.xrender=false` is set since.
+6. US5 channels: pub/sub done; pull and gRPC only when a real producer exists. Homelab: `BROKER=jetstream` +
    `NATS_PASSWORD` in Vault once the platform's NATS rollout is live.
-6. Small UI gaps noted by `ponytail:` comments: the dashboard JSON has no owner, so the Edit button
-   shows for editors on other people's dashboards (the server answers 403).

@@ -29,5 +29,5 @@ principle III by integration tests over the real module with signed tokens.
   unreachable issuer would both become 401 and the UI would loop through sign-in. `bearer` lets them reach StatusPages
   and allows key fetches on `Dispatchers.IO`.
 - **V3 only adds.** `users`, `auth_tokens`, `dashboard_shares` and `owner_id` stay for one release, so the previous image
-  can be rolled back to. V4 drops them.
+  can be rolled back to. V5 drops them.
 - **The provider is contacted on first use**, not at startup: ingestion runs while Authentik is down.

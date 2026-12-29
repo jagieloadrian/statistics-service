@@ -22,4 +22,4 @@
 - [ ] T012 homelab-infra client merged, owner in `statistics-admin`
 - [ ] T013 Dump taken, V3 tried on a copy
 - [ ] T014 Backend and UI deployed, quickstart checks passed on web and desktop
-- [ ] T015 One release later: V4 drops the old tables, unused Vault keys removed
+- [ ] T015 One release later: V5 drops the old tables, unused Vault keys removed
