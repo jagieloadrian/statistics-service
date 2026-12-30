@@ -4,6 +4,7 @@ import com.anjo.statisticservice.db.Records
 import com.anjo.statisticservice.exception.ApiException
 import com.anjo.statisticservice.model.Dataset
 import com.anjo.statisticservice.model.Dimension
+import com.anjo.statisticservice.model.HOURLY_AGGREGATIONS
 import com.anjo.statisticservice.model.MAX_RAW_ROWS
 import com.anjo.statisticservice.model.Measure
 import com.anjo.statisticservice.model.MeasureType
@@ -16,13 +17,18 @@ import com.anjo.statisticservice.model.dto.QueryResult
 import com.anjo.statisticservice.repository.RecordRepository
 import com.anjo.statisticservice.testutils.Pg
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
 import org.jetbrains.exposed.v1.jdbc.selectAll
+import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -115,6 +121,98 @@ class RecordServiceTest :
             q("1h", *aggs).cells() shouldBe listOf(listOf(listOf("2026-10-27T10:00:00Z", "3", "9.0", "3.0", "1.0", "5.0", "1.0", "5.0")))
         }
 
+        test("daily buckets start at midnight UTC in any database time zone") {
+            store.insert(listOf(rec(0, "a", 1.0)))
+            q("1d", QueryMeasure("temp", "avg")).cells() shouldBe listOf(listOf(listOf("2026-10-27T00:00:00Z", "1.0")))
+        }
+
+        test("a filter without allowed values matches nothing") {
+            store.insert(listOf(rec(0, "a", 1.0)))
+            q("raw", QueryMeasure("temp"), filter = mapOf("device" to emptyList())).cells() shouldBe emptyList()
+        }
+
+        test("hourly rollups return the same numbers as the records") {
+            // given
+            fun sample(
+                minute: Int,
+                device: String,
+                vals: Map<String, Double>,
+            ) = Record(
+                "t",
+                base + minute.minutes,
+                false,
+                mapOf("device" to device),
+                vals.mapValues { JsonPrimitive(it.value) },
+                "$device$minute",
+            )
+            val records =
+                (0..400).map { i ->
+                    sample(
+                        i,
+                        if (i % 3 ==
+                            0
+                        ) {
+                            "a"
+                        } else {
+                            "b"
+                        },
+                        mapOf("temp" to i * 7.0 % 50, "gen" to i.toDouble()).filterKeys { it == "temp" || i % 4 == 0 },
+                    )
+                } + sample(500, "c", mapOf("gen" to 1.0))
+            records.shuffled(Random(1)).chunked(37).forEach { store.insert(it) }
+            store.insert(records.take(50)) shouldBe IngestResult(0, 50)
+            val measures = listOf("temp", "gen").flatMap { f -> HOURLY_AGGREGATIONS.map { QueryMeasure(f, it) } }
+            val ranges = listOf(0 to 600, 13 to 387, 10 to 50, 10 to 70, 60 to 61, 30 to 120)
+
+            // when and then
+            for ((from, to) in ranges) {
+                for (bucket in listOf("1h", "6h", "1d")) {
+                    for (groupBy in listOf(emptyList(), listOf("device"))) {
+                        for (filter in listOf(emptyMap(), mapOf("device" to listOf("a", "c")))) {
+                            suspend fun run(m: List<QueryMeasure>) =
+                                store.query(
+                                    Query("t", m, filter, groupBy, "${base + from.minutes}", "${base + to.minutes}", bucket = bucket),
+                                    ds,
+                                    now,
+                                )
+                            val fromHours = run(measures)
+                            val fromRecords = run(measures + QueryMeasure("ts", "max"))
+                            withClue("$from..$to $bucket $groupBy $filter") {
+                                fromHours.series.map { it.dims } shouldBe fromRecords.series.map { it.dims }
+                                fromHours.series.map { it.rows } shouldBe fromRecords.series.map { s -> s.rows.map { it.dropLast(1) } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        test("whole hours are read from the rollup") {
+            store.insert(listOf(rec(0, "a", 1.0)))
+            Pg.truncate("records")
+            q("1h", QueryMeasure("temp", "avg")).cells() shouldBe listOf(listOf(listOf("2026-10-27T10:00:00Z", "1.0")))
+        }
+
+        test("parallel batches over the same hours in opposite order lose nothing") {
+            // given
+            val batch = (0..99).map { rec(it * 60, "d${it % 7}", 1.0) }
+
+            // when
+            coroutineScope { repeat(20) { i -> launch { store.insert(if (i % 2 == 0) batch else batch.reversed()) } } }
+
+            // then
+            q("1d", QueryMeasure("temp", "count")).cells() shouldBe listOf(listOf(listOf("2026-10-27T00:00:00Z", "2000")))
+        }
+
+        test("the rollup takes long dimension values and skips measures that are not numbers") {
+            // given
+            val long = (1..3000).joinToString("") { Random(it).nextInt().toString(36) }
+            store.insert(listOf(rec(0, long, 1.0).let { it.copy(vals = it.vals + ("note" to JsonPrimitive("5"))) }))
+
+            // when and then
+            Pg.strings("SELECT measure FROM record_hours ORDER BY measure") shouldBe listOf("", "temp")
+        }
+
         test("groupBy and filter make one series per allowed value, none gives one row") {
             // given
             store.insert(listOf(rec(0, "a", 1.0), rec(1, "a", 3.0), rec(2, "b", 10.0), rec(3, "c", 99.0)))
@@ -193,6 +291,20 @@ class RecordServiceTest :
 
             // then
             db.tx { Records.selectAll().count() } shouldBe 1L
+            Pg.strings("SELECT sum(n) FROM record_hours WHERE measure = 'temp'") shouldBe listOf("1")
+        }
+
+        test("retention keeps the hour of the cutoff whole in records and rollup") {
+            // given
+            val cutoff = base + 90.minutes
+            store.insert(listOf(rec(59 * 60, "a", 1.0), rec(61 * 60, "a", 2.0), rec(119 * 60, "a", 3.0)))
+
+            // when
+            db.tx { RecordRepository.deleteBefore("t", cutoff) }
+
+            // then
+            db.tx { Records.selectAll().count() } shouldBe 2L
+            Pg.strings("SELECT n FROM record_hours WHERE measure = 'temp'") shouldBe listOf("2")
         }
 
         test("at_max and at_min pick by another measure, ts takes min and max") {

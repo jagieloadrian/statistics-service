@@ -24,7 +24,7 @@ import com.anjo.statisticservice.service.mapping.Expr
 private val NAME = Regex("^[A-Za-z_][A-Za-z0-9_]{0,62}$")
 private val ID = Regex("^[A-Za-z_][A-Za-z0-9_-]{0,62}$")
 private val WIDGET_TYPES = setOf("line", "area", "bar", "stat", "gauge", "table")
-private val VISIBILITIES = setOf("private", "users", "all")
+private val VISIBILITIES = setOf("private", "groups", "all")
 private val TIMESTAMP_FORMATS = setOf("iso", "epoch_ms", "epoch_s")
 private const val MIN_REFRESH_SECONDS = 5
 private const val GRID_COLUMNS = 12

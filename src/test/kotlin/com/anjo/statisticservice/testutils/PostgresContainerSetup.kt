@@ -1,6 +1,7 @@
 package com.anjo.statisticservice.testutils
 
 import com.anjo.statisticservice.db.Db
+import com.anjo.statisticservice.model.ADMIN
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.client.request.HttpRequestBuilder
@@ -20,8 +21,6 @@ import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import org.testcontainers.postgresql.PostgreSQLContainer
 import java.sql.DriverManager
 
@@ -39,11 +38,10 @@ object Pg {
             "ktor.db.url" to container.jdbcUrl,
             "ktor.db.user" to container.username,
             "ktor.db.password" to container.password,
-            "ktor.auth.adminEmail" to ADMIN_EMAIL,
-            "ktor.auth.adminPassword" to ADMIN_PASSWORD,
+            *identityProvider.config.toList().toTypedArray(),
         )
 
-    fun truncateAll() = truncate("records", "definitions", "source_credentials", "dashboard_shares", "auth_tokens", "users")
+    fun truncateAll() = truncate("records", "record_hours", "definitions", "source_credentials", "dashboard_group_shares", "user_prefs")
 
     fun truncate(vararg tables: String) = sql("TRUNCATE ${tables.joinToString()}")
 
@@ -52,57 +50,39 @@ object Pg {
             c.createStatement().use { it.execute(statement) }
         }
     }
+
+    fun strings(query: String): List<String> =
+        DriverManager.getConnection(container.jdbcUrl, container.username, container.password).use { c ->
+            c.createStatement().executeQuery(query).use { rows -> buildList { while (rows.next()) add(rows.getString(1)) } }
+        }
 }
 
-const val ADMIN_EMAIL = "admin@test.local"
-const val ADMIN_PASSWORD = "admin-password"
+val identityProvider = FakeOidcProvider()
 
 class TestApp(
     private val builder: ApplicationTestBuilder,
-    val client: HttpClient,
 ) {
     val anonymous get() = builder.client
+    val client = signedIn("admin", ADMIN)
 
-    suspend fun login(
-        email: String,
-        password: String,
-    ): HttpClient = builder.signedInClient(email, password)
-
-    fun withToken(token: String): HttpClient = builder.clientWithToken(token)
-
-    suspend fun userClient(
-        email: String,
+    fun signedIn(
+        sub: String,
         role: String,
-        password: String = "password-$role",
-    ): HttpClient {
-        client.postJson("/api/v2/users", """{"email":"$email","role":"$role","password":"$password"}""")
-        return login(email, password)
-    }
+        vararg teams: String,
+    ): HttpClient = builder.clientWithToken(identityProvider.token(sub, listOf("statistics-$role") + teams))
 }
 
 fun testApp(
     extraConfig: Map<String, String> = emptyMap(),
     block: suspend TestApp.() -> Unit,
 ) = testApplication {
-    val cfg = ApplicationConfig("application-test.yaml").mergeWith(Pg.config()).mergeWith(MapApplicationConfig(extraConfig.toList()))
-    environment { config = cfg }
+    environment {
+        config =
+            ApplicationConfig("application-test.yaml").mergeWith(Pg.config()).mergeWith(MapApplicationConfig(extraConfig.toList()))
+    }
     startApplication()
-    val admin = cfg.property("ktor.auth.local").getString() != "false" && cfg.property("ktor.auth.adminPassword").getString().isNotBlank()
-    TestApp(this, if (admin) signedInClient(ADMIN_EMAIL, ADMIN_PASSWORD) else client).block()
+    TestApp(this).block()
 }
-
-private suspend fun ApplicationTestBuilder.signedInClient(
-    email: String,
-    password: String,
-): HttpClient =
-    clientWithToken(
-        client
-            .postJson("/api/v2/auth/login", """{"email":"$email","password":"$password"}""")
-            .json()
-            .jsonObject
-            .getValue("token")
-            .jsonPrimitive.content,
-    )
 
 private fun ApplicationTestBuilder.clientWithToken(token: String): HttpClient {
     val bearer =

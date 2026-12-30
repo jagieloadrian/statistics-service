@@ -13,20 +13,20 @@ class OpenApiTest :
     FunSpec({
         beforeTest { Pg.truncateAll() }
 
-        test("every api v2 operation has a summary") {
+        test("every api v3 operation has a summary") {
             testApp {
                 // when
                 val paths =
                     anonymous
-                        .get("/api/v2/swagger/documentation.yaml")
+                        .get("/api/v3/swagger/documentation.yaml")
                         .json()
                         .jsonObject
                         .getValue("paths")
                         .jsonObject
-                        .filterKeys { it.startsWith("/api/v2/") }
+                        .filterKeys { it.startsWith("/api/") }
 
                 // then
-                paths.size shouldBeGreaterThan 20
+                paths.size shouldBeGreaterThan 15
                 paths
                     .flatMap { (path, ops) ->
                         ops.jsonObject

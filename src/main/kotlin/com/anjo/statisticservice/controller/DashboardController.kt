@@ -20,7 +20,7 @@ fun Route.dashboardRoutes(definitions: DefinitionService) =
         get { call.respond(definitions.summaries(Kind.DASHBOARD, call.user())) }
             .describe { summary = "List dashboards visible to the caller" }
         get("/{id}") { call.respond(definitions.dashboardDocument(call.user(), call.id)) }
-            .describe { summary = "Get one dashboard" }
+            .describe { summary = "Get one dashboard; canEdit tells whether the caller may change it" }
         put("/{id}") {
             val user = call.requireRole(ADMIN, EDITOR)
             val dashboard = call.receive<Dashboard>().also { requireSameId(call.id, it.id) }
@@ -33,11 +33,11 @@ fun Route.dashboardRoutes(definitions: DefinitionService) =
         }.describe { summary = "Delete a dashboard (editor: own only)" }
         get("/{id}/shares") {
             call.respond(Shares(definitions.shares(call.requireRole(ADMIN, EDITOR), call.id)))
-        }.describe { summary = "Users a dashboard is shared with (owner editor, admin)" }
+        }.describe { summary = "Team groups a dashboard is shared with (owner editor, admin)" }
         put("/{id}/shares") {
             val user = call.requireRole(ADMIN, EDITOR)
             val shares = call.receive<Shares>()
-            definitions.setShares(user, call.id, shares.userIds)
+            definitions.setShares(user, call.id, shares.groups)
             call.respond(shares)
-        }.describe { summary = "Share a dashboard with users (used when visibility = users)" }
+        }.describe { summary = "Share a dashboard with statistics-team-* groups (used when visibility = groups)" }
     }

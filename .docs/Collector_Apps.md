@@ -23,7 +23,7 @@ receiving side in [`definitions/home-assistant.json`](../definitions/home-assist
 
 1. Create the dataset with every measure and dimension the collector will send.
 2. Create a source for it with `"mapping": []` (native record format).
-3. `POST /api/v2/sources/{id}/credential` and give the token to the collector.
+3. `POST /api/v3/sources/{id}/credential` and give the token to the collector.
 
 ## Sending
 
@@ -68,7 +68,7 @@ push to it then answers 409.
   message is not stored twice. Native records without a mapping are push-only.
 - There is no reply. Rejected messages (wrong token, unknown source, mapping
   errors, paused source) are dropped and show up in
-  `GET /api/v2/sources/{sourceId}/status`; check it after setting up.
+  `GET /api/v3/sources/{sourceId}/status`; check it after setting up.
 - Homelab NATS: the `collector` user may publish `stats.ingest.>` only. A plain
   (core) publish needs nothing else; a JetStream publish that waits for the
   stream's ack needs the inbox prefix `_INBOX_collector`

@@ -26,6 +26,7 @@ class Db(
                 this.password = password
                 maximumPoolSize = MAX_POOL_SIZE
                 connectionTimeout = CONNECTION_TIMEOUT_MILLIS
+                connectionInitSql = JIT_OFF
                 addDataSourceProperty("connectTimeout", CONNECT_TIMEOUT_SECONDS.toString())
                 addDataSourceProperty("socketTimeout", SOCKET_TIMEOUT_SECONDS.toString())
             },
@@ -36,7 +37,7 @@ class Db(
     init {
         Flyway
             .configure()
-            .dataSource(dataSource)
+            .dataSource(url, user, password)
             .baselineOnMigrate(true)
             .load()
             .migrate()
@@ -59,6 +60,7 @@ class Db(
     companion object {
         const val ORG: Short = 1
         private const val MAX_POOL_SIZE = 10
+        private const val JIT_OFF = "SET jit = off"
         private const val CONNECTION_TIMEOUT_MILLIS = 5_000L
         private const val CONNECT_TIMEOUT_SECONDS = 2
         private const val SOCKET_TIMEOUT_SECONDS = 60

@@ -37,20 +37,20 @@ class ExamplesTest :
 
         suspend fun HttpClient.load(bundle: Bundle): Map<String, String> {
             bundle.datasets.forEach {
-                putJson("/api/v2/datasets/${it.id}", definitionJson.encodeToString(Dataset.serializer(), it)).status shouldBe
+                putJson("/api/v3/datasets/${it.id}", definitionJson.encodeToString(Dataset.serializer(), it)).status shouldBe
                     HttpStatusCode.OK
             }
             bundle.sources.forEach {
-                putJson("/api/v2/sources/${it.id}", definitionJson.encodeToString(Source.serializer(), it)).status shouldBe
+                putJson("/api/v3/sources/${it.id}", definitionJson.encodeToString(Source.serializer(), it)).status shouldBe
                     HttpStatusCode.OK
             }
             bundle.dashboards.forEach {
-                putJson("/api/v2/dashboards/${it.id}", definitionJson.encodeToString(Dashboard.serializer(), it)).status shouldBe
+                putJson("/api/v3/dashboards/${it.id}", definitionJson.encodeToString(Dashboard.serializer(), it)).status shouldBe
                     HttpStatusCode.OK
             }
             return bundle.sources.associate {
                 it.id to
-                    postJson("/api/v2/sources/${it.id}/credential", "")
+                    postJson("/api/v3/sources/${it.id}/credential", "")
                         .json()
                         .jsonObject
                         .getValue("token")
@@ -76,7 +76,7 @@ class ExamplesTest :
                         from = from.toString(),
                         to = to.toString(),
                     )
-                val r = postJson("/api/v2/query", definitionJson.encodeToString(Query.serializer(), q))
+                val r = postJson("/api/v3/query", definitionJson.encodeToString(Query.serializer(), q))
                 r.status shouldBe HttpStatusCode.OK
                 w.id to
                     r.json().jsonObject.getValue("series").jsonArray.map { s ->

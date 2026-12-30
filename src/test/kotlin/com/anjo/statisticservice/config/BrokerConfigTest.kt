@@ -15,7 +15,13 @@ private const val BOOTSTRAP = "ktor.broker.kafka.bootstrapServers"
 private const val NATS_URL = "ktor.broker.jetstream.url"
 
 private fun load(vararg settings: Pair<String, String>) =
-    MapApplicationConfig("ktor.db.url" to "jdbc:postgresql://localhost:5432/stats", "ktor.db.user" to "stats", *settings).toAppConfig()
+    MapApplicationConfig(
+        "ktor.db.url" to "jdbc:postgresql://localhost:5432/stats",
+        "ktor.db.user" to "stats",
+        "ktor.auth.oidc.issuer" to "https://auth.example.com/application/o/statistics/",
+        "ktor.auth.oidc.clientId" to "statistics",
+        *settings,
+    ).toAppConfig()
 
 private fun problems(vararg settings: Pair<String, String>): String =
     shouldThrow<IllegalStateException> { load(*settings) }.message.orEmpty()

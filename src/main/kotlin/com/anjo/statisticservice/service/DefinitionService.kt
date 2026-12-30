@@ -29,6 +29,9 @@ import com.anjo.statisticservice.validation.validateDataset
 import com.anjo.statisticservice.validation.validateSource
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import java.security.MessageDigest
 
 class DefinitionService(
@@ -129,7 +132,7 @@ class DefinitionService(
     ): JsonElement {
         val dashboard = document(Kind.DASHBOARD, id)
         if (!db.tx { DefinitionRepository.isVisible(user, id) }) throw forbidden("Dashboard '$id' is not shared with you")
-        return dashboard
+        return JsonObject(dashboard.jsonObject + ("canEdit" to JsonPrimitive(canEdit(user, id))))
     }
 
     suspend fun putDashboard(
@@ -138,7 +141,7 @@ class DefinitionService(
     ) {
         val exists = find(Kind.DASHBOARD, dashboard.id, Dashboard.serializer()) != null
         if (exists && !canEdit(user, dashboard.id)) throw forbidden("Only the owner or an admin can change '${dashboard.id}'")
-        db.tx { storeDashboard(dashboard, user.id) }
+        db.tx { storeDashboard(dashboard, user.sub) }
     }
 
     suspend fun deleteDashboard(
@@ -152,18 +155,18 @@ class DefinitionService(
     suspend fun shares(
         user: UserPrincipal,
         dashboardId: String,
-    ): List<Long> {
+    ): List<String> {
         requireEditable(user, dashboardId)
-        return db.tx { DashboardShareRepository.userIds(dashboardId) }
+        return db.tx { DashboardShareRepository.groups(dashboardId) }
     }
 
     suspend fun setShares(
         user: UserPrincipal,
         dashboardId: String,
-        userIds: List<Long>,
+        groups: List<String>,
     ) {
         requireEditable(user, dashboardId)
-        db.tx { DashboardShareRepository.replace(dashboardId, userIds) }
+        db.tx { DashboardShareRepository.replace(dashboardId, groups) }
     }
 
     suspend fun export(user: UserPrincipal): Bundle {
@@ -196,7 +199,7 @@ class DefinitionService(
             if (bundle.version != DEFINITION_VERSION) errors += "version: must be $DEFINITION_VERSION"
             bundle.datasets.forEach { attempt("dataset ${it.id}") { storeDataset(it) } }
             bundle.sources.forEach { attempt("source ${it.id}") { storeSource(it) } }
-            bundle.dashboards.forEach { attempt("dashboard ${it.id}") { storeDashboard(it, ownerId = null) } }
+            bundle.dashboards.forEach { attempt("dashboard ${it.id}") { storeDashboard(it, ownerSub = null) } }
             if (errors.isEmpty()) {
                 ImportResult(created = created.count { it }, updated = created.count { !it })
             } else {
@@ -224,7 +227,7 @@ class DefinitionService(
     private suspend fun canEdit(
         user: UserPrincipal,
         dashboardId: String,
-    ): Boolean = user.role == ADMIN || (user.role == EDITOR && db.tx { DefinitionRepository.ownerId(dashboardId) } == user.id)
+    ): Boolean = user.role == ADMIN || (user.role == EDITOR && db.tx { DefinitionRepository.ownerSub(dashboardId) } == user.sub)
 
     private suspend fun visibleDatasets(user: UserPrincipal): Set<String> =
         list(Kind.DASHBOARD, Dashboard.serializer(), user)
@@ -296,7 +299,7 @@ class DefinitionService(
 
     private fun storeDashboard(
         dashboard: Dashboard,
-        ownerId: Long?,
+        ownerSub: String?,
     ): Boolean {
         validateDashboard(dashboard)
         val missing =
@@ -305,7 +308,7 @@ class DefinitionService(
                 .distinct()
                 .filter { DefinitionRepository.get(Kind.DATASET, it, Dataset.serializer()) == null }
         if (missing.isNotEmpty()) throw badRequest("Unknown dataset(s) in widgets", missing)
-        return DefinitionRepository.upsert(Kind.DASHBOARD, dashboard.id, dashboard, Dashboard.serializer(), ownerId)
+        return DefinitionRepository.upsert(Kind.DASHBOARD, dashboard.id, dashboard, Dashboard.serializer(), ownerSub)
     }
 
     private fun unknown(

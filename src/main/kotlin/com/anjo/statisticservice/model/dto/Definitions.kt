@@ -18,5 +18,5 @@ data class ImportResult(
 
 @Serializable
 data class Shares(
-    val userIds: List<Long>,
+    val groups: List<String>,
 )

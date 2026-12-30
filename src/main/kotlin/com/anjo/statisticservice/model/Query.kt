@@ -53,6 +53,7 @@ val TIME_BUCKETS: Map<String, Duration> =
 
 val BUCKETS: Set<String> = setOf(AUTO_BUCKET, RAW_BUCKET, NO_BUCKET) + TIME_BUCKETS.keys
 
+val HOURLY_AGGREGATIONS = setOf("count", "sum", "avg", "min", "max", "first", "last")
 val AGGREGATIONS = setOf("count", "sum", "avg", "min", "max", "first", "last", "at_max", "at_min")
 
 val NUMBER_AGGREGATIONS = setOf("sum", "avg")

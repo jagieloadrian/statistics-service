@@ -1,12 +1,13 @@
 package com.anjo.statisticservice.model
 
 import kotlinx.serialization.Serializable
-import kotlin.time.Instant
 
 const val ADMIN = "admin"
 const val EDITOR = "editor"
 const val VIEWER = "viewer"
-val ROLES = setOf(ADMIN, EDITOR, VIEWER)
+const val TEAM_PREFIX = "statistics-team-"
+private const val GROUP_PREFIX = "statistics-"
+private val ROLES_BY_RANK = listOf(ADMIN, EDITOR, VIEWER)
 
 @Serializable
 data class Prefs(
@@ -20,32 +21,22 @@ data class Prefs(
 
 @Serializable
 data class User(
-    val id: Long,
-    val email: String,
+    val sub: String,
+    val email: String?,
     val name: String,
     val role: String,
-    val prefs: Prefs = Prefs(),
-    val hasPassword: Boolean = true,
+    val teams: List<String>,
+    val prefs: Prefs,
 )
 
 data class UserPrincipal(
-    val id: Long,
+    val sub: String,
     val role: String,
-    val token: String,
+    val teams: List<String> = emptyList(),
+    val name: String = sub,
+    val email: String? = null,
 )
 
-data class Credentials(
-    val userId: Long,
-    val passwordHash: String?,
-)
+fun roleOf(groups: Collection<String>): String? = ROLES_BY_RANK.firstOrNull { GROUP_PREFIX + it in groups }
 
-data class EmailAccount(
-    val userId: Long,
-    val linkedToProvider: Boolean,
-)
-
-data class TokenOwner(
-    val userId: Long,
-    val role: String,
-    val lastSeen: Instant,
-)
+fun teamsOf(groups: Collection<String>): List<String> = groups.filter { it.startsWith(TEAM_PREFIX) }.distinct().sorted()

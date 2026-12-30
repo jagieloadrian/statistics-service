@@ -33,7 +33,7 @@ class RecordService(
 ) {
     suspend fun insert(records: List<Record>): IngestResult =
         db.tx {
-            val inserted = records.count { RecordRepository.insert(it) }
+            val inserted = RecordRepository.insert(records)
             IngestResult(inserted, records.size - inserted)
         }
 

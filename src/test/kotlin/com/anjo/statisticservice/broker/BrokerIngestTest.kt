@@ -51,7 +51,7 @@ private suspend fun whileRecordsCannotBeWritten(block: suspend () -> Unit) {
 }
 
 private suspend fun HttpClient.storedRows(): Int =
-    postJson("/api/v2/query", RAW_QUERY)
+    postJson("/api/v3/query", RAW_QUERY)
         .json()
         .jsonObject
         .getValue("series")
@@ -62,7 +62,7 @@ private suspend fun HttpClient.storedRows(): Int =
                 .jsonArray.size
         }
 
-private suspend fun HttpClient.status(sourceId: String): JsonObject = get("/api/v2/sources/$sourceId/status").json().jsonObject
+private suspend fun HttpClient.status(sourceId: String): JsonObject = get("/api/v3/sources/$sourceId/status").json().jsonObject
 
 private fun JsonObject.rejectionReasons() =
     getValue("rejections").jsonArray.map {
@@ -108,10 +108,10 @@ class BrokerIngestTest :
                     testApp(channel.config) {
                         val token = client.climateSource(PUBSUB_CLIMATE_SOURCE)
                         val pushSource = CLIMATE_SOURCE.replace("\"climate\",\"dataset\"", "\"climate-push\",\"dataset\"")
-                        client.putJson("/api/v2/sources/climate-push", pushSource).status shouldBe HttpStatusCode.OK
+                        client.putJson("/api/v3/sources/climate-push", pushSource).status shouldBe HttpStatusCode.OK
                         val pushToken =
                             client
-                                .postJson("/api/v2/sources/climate-push/credential", "")
+                                .postJson("/api/v3/sources/climate-push/credential", "")
                                 .json()
                                 .jsonObject
                                 .getValue("token")

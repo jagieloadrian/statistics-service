@@ -25,6 +25,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import io.ktor.http.HttpStatusCode
+import kotlinx.serialization.json.jsonObject
 import kotlin.time.Instant
 
 class DefinitionServiceTest :
@@ -32,7 +33,6 @@ class DefinitionServiceTest :
         val db = Pg.db()
         val status = SourceStatusService()
         val defs = DefinitionService(db, status)
-        val users = UserService(db)
         val climate =
             Dataset(
                 id = "climate",
@@ -45,10 +45,11 @@ class DefinitionServiceTest :
 
         afterSpec { db.close() }
 
-        suspend fun principal(
-            email: String,
+        fun principal(
+            sub: String,
             role: String,
-        ) = users.createUser(email, "", role, "password-123").let { UserPrincipal(it.id, it.role, "token") }
+            vararg teams: String,
+        ) = UserPrincipal(sub, role, teams.toList())
 
         fun widget(
             id: String,
@@ -88,7 +89,7 @@ class DefinitionServiceTest :
 
         test("removing a referenced name needs force, other changes save directly") {
             // given
-            seed(principal("admin@x.io", ADMIN))
+            seed(principal("admin", ADMIN))
 
             // when and then
             failure { defs.putDataset(climate.copy(measures = listOf(Measure("hum"), Measure("gen"))), force = false) }.details shouldBe
@@ -110,7 +111,7 @@ class DefinitionServiceTest :
 
         test("a dataset in use is deleted only with force, unknown definitions are not found") {
             // given
-            seed(principal("admin@x.io", ADMIN))
+            seed(principal("admin", ADMIN))
 
             // when and then
             failure { defs.deleteDataset("climate", force = false) }.details shouldBe
@@ -127,7 +128,7 @@ class DefinitionServiceTest :
 
         test("a source without a credential accepts no token, a rotated one only its own") {
             // given
-            seed(principal("admin@x.io", ADMIN))
+            seed(principal("admin", ADMIN))
 
             // when and then
             defs.verifyCredential("pico", "anything") shouldBe false
@@ -139,12 +140,12 @@ class DefinitionServiceTest :
 
         test("only the owning editor or an admin changes, shares or deletes a dashboard") {
             // given
-            val admin = principal("admin@x.io", ADMIN)
-            val owner = principal("owner@x.io", EDITOR)
-            val stranger = principal("stranger@x.io", EDITOR)
-            val viewer = principal("viewer@x.io", VIEWER)
+            val admin = principal("admin", ADMIN)
+            val owner = principal("owner", EDITOR)
+            val stranger = principal("stranger", EDITOR)
+            val viewer = principal("viewer", VIEWER, "statistics-team-family")
             seed(admin)
-            val mine = Dashboard(id = "mine", visibility = "users", widgets = listOf(widget("t", "climate", QueryMeasure("temp"))))
+            val mine = Dashboard(id = "mine", visibility = "groups", widgets = listOf(widget("t", "climate", QueryMeasure("temp"))))
 
             // when and then
             defs.putDashboard(owner, mine)
@@ -157,10 +158,10 @@ class DefinitionServiceTest :
             // when and then
             failure { defs.dashboardDocument(viewer, "mine") }.status shouldBe HttpStatusCode.Forbidden
             defs.shares(owner, "mine") shouldBe emptyList()
-            defs.setShares(owner, "mine", listOf(viewer.id))
-            defs.shares(admin, "mine") shouldBe listOf(viewer.id)
-            defs.dashboardDocument(viewer, "mine").toString() shouldBe
-                defs.dashboardDocument(admin, "mine").toString()
+            defs.setShares(owner, "mine", listOf("statistics-team-family"))
+            defs.shares(admin, "mine") shouldBe listOf("statistics-team-family")
+            defs.dashboardDocument(viewer, "mine").jsonObject - "canEdit" shouldBe
+                defs.dashboardDocument(admin, "mine").jsonObject - "canEdit"
             failure { defs.shares(stranger, "mine") }.message shouldBe "Not allowed for your role"
             failure { defs.setShares(owner, "nowhere", emptyList()) }.status shouldBe HttpStatusCode.NotFound
 
@@ -172,7 +173,7 @@ class DefinitionServiceTest :
 
         test("dashboards may only chart datasets that exist") {
             // given
-            val admin = principal("admin@x.io", ADMIN)
+            val admin = principal("admin", ADMIN)
             seed(admin)
 
             // when
@@ -191,8 +192,8 @@ class DefinitionServiceTest :
 
         test("viewers reach only datasets used by dashboards they can see") {
             // given
-            val admin = principal("admin@x.io", ADMIN)
-            val viewer = principal("viewer@x.io", VIEWER)
+            val admin = principal("admin", ADMIN)
+            val viewer = principal("viewer", VIEWER)
             defs.putDataset(climate, force = false)
             defs.putDataset(other, force = false)
 
@@ -220,7 +221,7 @@ class DefinitionServiceTest :
 
         test("an import with another bundle version changes nothing; imported dashboards have no owner") {
             // given
-            val editor = principal("editor@x.io", EDITOR)
+            val editor = principal("editor", EDITOR)
 
             // when and then
             defs.import(Bundle(version = 2, datasets = listOf(climate))) shouldBe ImportResult(0, 0, listOf("version: must be 1"))

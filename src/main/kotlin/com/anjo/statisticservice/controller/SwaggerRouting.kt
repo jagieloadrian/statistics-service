@@ -8,7 +8,7 @@ import io.ktor.server.routing.openapi.OpenApiDocSource
 import io.ktor.server.routing.routingRoot
 
 fun Routing.swaggerEndpoint() {
-    swaggerUI("$API_V2/swagger") {
+    swaggerUI("$API_V3/swagger") {
         info = OpenApiInfo("StatisticsService", "1.0")
         source =
             OpenApiDocSource.Routing(ContentType.Application.Json) {

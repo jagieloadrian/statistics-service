@@ -1,5 +1,6 @@
 package com.anjo.statisticservice.db
 
+import org.jetbrains.exposed.v1.core.Column
 import org.jetbrains.exposed.v1.core.ComparisonOp
 import org.jetbrains.exposed.v1.core.Expression
 import org.jetbrains.exposed.v1.core.ExpressionWithColumnType
@@ -18,11 +19,12 @@ class Sql(
 
 class DimText(
     private val name: String,
+    private val dims: Column<*> = Records.dims,
 ) : ExpressionWithColumnType<String?>() {
     override val columnType = TextColumnType()
 
     override fun toQueryBuilder(queryBuilder: QueryBuilder) {
-        queryBuilder.append(Records.dims, "->>'", name, "'")
+        queryBuilder.append(dims, "->>'", name, "'")
     }
 }
 

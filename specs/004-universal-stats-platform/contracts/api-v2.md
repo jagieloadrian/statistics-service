@@ -1,5 +1,8 @@
 # Contract: Platform API v2
 
+> Only [Ingest](#ingest) is still served. Every other route moved to
+> [`/api/v3`](../../006-authentik-identity/contracts/api-v3.md) (spec 006).
+
 Base path `/api/v2`, JSON only, documented in OpenAPI (existing Swagger
 route). Definition bodies: [definition-format.md](./definition-format.md).
 

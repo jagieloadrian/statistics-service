@@ -2,7 +2,6 @@ package com.anjo.statisticservice.db
 
 import com.anjo.statisticservice.model.Prefs
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonPrimitive
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.datetime.timestamp
 import org.jetbrains.exposed.v1.json.jsonb
@@ -13,24 +12,11 @@ private val prefsJson =
         ignoreUnknownKeys = true
     }
 
-object Users : Table("users") {
-    val id = long("id").autoIncrement()
+object UserPrefs : Table("user_prefs") {
     val orgId = short("org_id")
-    val email = text("email")
-    val name = text("name")
-    val passwordHash = text("password_hash").nullable()
-    val oidcIssuer = text("oidc_issuer").nullable()
-    val oidcSubject = text("oidc_subject").nullable()
-    val role = text("role")
+    val sub = text("sub")
     val prefs = jsonb("prefs", prefsJson, Prefs.serializer())
-    override val primaryKey = PrimaryKey(id)
-}
-
-object AuthTokens : Table("auth_tokens") {
-    val tokenHash = binary("token_hash")
-    val userId = long("user_id").references(Users.id)
-    val lastSeen = timestamp("last_seen")
-    override val primaryKey = PrimaryKey(tokenHash)
+    override val primaryKey = PrimaryKey(orgId, sub)
 }
 
 object Definitions : Table("definitions") {
@@ -38,16 +24,16 @@ object Definitions : Table("definitions") {
     val kind = text("kind")
     val id = text("id")
     val body = jsonb<String>("body", { it }, { it })
-    val ownerId = long("owner_id").nullable()
+    val ownerSub = text("owner_sub").nullable()
     val updatedAt = timestamp("updated_at")
     override val primaryKey = PrimaryKey(orgId, kind, id)
 }
 
-object DashboardShares : Table("dashboard_shares") {
+object DashboardShares : Table("dashboard_group_shares") {
     val orgId = short("org_id")
     val dashboardId = text("dashboard_id")
-    val userId = long("user_id")
-    override val primaryKey = PrimaryKey(orgId, dashboardId, userId)
+    val groupName = text("group_name")
+    override val primaryKey = PrimaryKey(orgId, dashboardId, groupName)
 }
 
 object SourceCredentials : Table("source_credentials") {
@@ -63,7 +49,19 @@ object Records : Table("records") {
     val datasetId = text("dataset_id")
     val ts = timestamp("ts")
     val dims = jsonb<Map<String, String>>("dims", Json)
-    val vals = jsonb<Map<String, JsonPrimitive>>("vals", Json)
-    val ident = text("ident").nullable()
-    val tsEstimated = bool("ts_estimated")
+}
+
+object RecordHours : Table("record_hours") {
+    val orgId = short("org_id")
+    val datasetId = text("dataset_id")
+    val ts = timestamp("ts")
+}
+
+object RecordParts : Table("record_parts") {
+    val hourly = bool("hourly")
+    val orgId = short("org_id")
+    val datasetId = text("dataset_id")
+    val ts = timestamp("ts")
+    val dims = jsonb<Map<String, String>>("dims", Json)
+    val measure = text("measure")
 }

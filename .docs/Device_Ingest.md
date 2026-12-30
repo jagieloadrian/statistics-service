@@ -7,7 +7,7 @@ How a device or collector app sends data to the platform. Full API:
 
 1. Create the dataset and the source (or import `definitions/temperature.json` /
    `definitions/epidemic.json`).
-2. `POST /api/v2/sources/{sourceId}/credential` → `{"token": "…"}`. The token is shown
+2. `POST /api/v3/sources/{sourceId}/credential` → `{"token": "…"}`. The token is shown
    once; rotating it invalidates the previous one immediately.
 
 ## Sending
@@ -41,6 +41,6 @@ Timestamps: ISO-8601 instant, or a local date-time read as UTC (`2026-01-05T15:3
 | 429 + `Retry-After` | over 50 requests/s for this source | wait `Retry-After` seconds |
 | 503 + `Retry-After` | source paused by an admin | retry later |
 
-Rejections are visible to admins in `GET /api/v2/sources/{sourceId}/status`.
+Rejections are visible to admins in `GET /api/v3/sources/{sourceId}/status`.
 
 Data that needs fetching or custom logic before it can be sent: see [Collector_Apps.md](Collector_Apps.md).

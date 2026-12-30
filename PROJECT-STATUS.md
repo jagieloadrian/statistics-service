@@ -1,8 +1,20 @@
 # Project Status
 
-Updated 2026-11-13. Features: [spec 004 universal stats platform](specs/004-universal-stats-platform/spec.md)
+Updated 2026-12-29. Features: [spec 004 universal stats platform](specs/004-universal-stats-platform/spec.md)
 (tasks: [tasks.md](specs/004-universal-stats-platform/tasks.md)), [spec 005 OIDC sign-in](specs/005-oidc-login/spec.md)
-(tasks: [tasks.md](specs/005-oidc-login/tasks.md)).
+(tasks: [tasks.md](specs/005-oidc-login/tasks.md)), [spec 006 identity from Authentik tokens](specs/006-authentik-identity/spec.md)
+(tasks: [tasks.md](specs/006-authentik-identity/tasks.md)).
+
+## In progress: Authentik sign-in (2026-12-29)
+
+Built on `feature-18/authentik-tokens` (this repo) and `feature-14/authentik-sign-in` (Statistics-UI), client on
+`feature-21/statistics-oidc-client` (homelab-infra). Nothing is merged or deployed.
+
+- No user table: identity, role and teams come from the access token on every request; `/api/v3` for people,
+  `/api/v2/ingest` unchanged. Dashboards are shared with `statistics-team-*` groups.
+- `bearer` instead of Ktor's `jwt` provider, which would turn 403 and 503 into 401.
+- Access tokens last 15 minutes without a refresh token, so people click through sign-in again after that.
+- Next: cutover by [quickstart.md](specs/006-authentik-identity/quickstart.md), one release later a migration drops the old tables.
 
 ## Completed
 
@@ -143,23 +155,22 @@ repository (it failed with `Not Found`); it validates `values.env` and `.devops/
 
 Details: research.md D4. Not a release gate.
 
+Planned (2026-12-29, branch `feature-17/authentik-plan`, `docs/authentik-plan.md`): Authentik replaces the user panel.
+No user table: identity, role and teams come from the token, preferences and ownership are keyed by `sub`, dashboards
+are shared with `statistics-team-*` groups. No transition mode. The web UI needs HTTPS (`statistics.<domain>`).
+
 ## Next steps
 
-First, homelab rollout: real Postgres host in `.devops/helm/release.yaml` (`values.env`), secrets in Vault
-`secret/apps/statistics-service` (`vault kv put`), register the OIDC client
-(`http://statistics.home.arpa/`). Prometheus scraping needs an AuthorizationPolicy rule for the scraper.
-
-0. OIDC manual checks (spec 005 quickstart §1–§6, T034): `/etc/hosts` entry `127.0.0.1 auth.example.com`,
-   generate Authelia secrets (`.devops/authelia-compose/README.md`), then web sign-in as admin/alice,
-   role change, cancel at Authelia, `AUTH_LOCAL=false`, provider down, and the desktop browser flow.
-1. Manual UI run of quickstart §4/§5 in the desktop app against a live backend (T078). The sign-in,
-   prefs, users and shares screens have not been exercised end to end yet.
-2. Follow-up spec for query speed (SC-004): hourly pre-aggregation or TimescaleDB continuous aggregates.
-3. Desktop app crashed Xorg on close (RENDER segfault, Intel+NVIDIA PRIME on X11): `sun.java2d.xrender=false`
-   is now set in `main()`, so it also applies under jvmRun/hot reload; still needs a manual close test.
-   Kotest on js/wasm needs the `io.kotest` plugin + KSP (tests compile, not discovered yet).
-4. Reprogram the RPi devices (quickstart §7): new URL `/api/v2/ingest/{temperature|epidemic}` + header.
-5. US5 channels: pub/sub done; pull and gRPC only when a real producer exists. Homelab: `BROKER=jetstream` +
+1. Cutover to Authentik, see "In progress" above.
+2. Query speed: indexes (`feature-19/query-speed`, V4) and hourly rollups (`feature-23/hourly-rollups`, V5) are ready to
+   deploy. SC-004 met on the laptop: 8 parallel 30-day charts on 5 M records in 0.9 s.
+   Rehearsed on a copy of the homelab database: start with migrations 19 s, see
+   [spec 007](specs/007-query-speed/spec.md). Open: a bucketed query over 10 000 rows is cut without `truncated: true`.
+3. Prometheus: `metrics: true` in `release.yaml` works once homelab-infra `feature-22/app-metrics` is merged.
+4. Devices: code is on `feature-3/statistics-ingest-v2` (PicoProjectsPythong) and in `LedMatrix`. Left: source tokens into
+   `env.json` / `STATISTICS_TOKEN`, flashing, a check on the hardware.
+   MicroPython's `urequests` speaks HTTP/1.0, which the gateway refuses with 426.
+5. Manual UI run of spec 004 quickstart §4/§5 in the desktop app against a live backend (T078), including closing the
+   window: it once crashed Xorg, `sun.java2d.xrender=false` is set since.
+6. US5 channels: pub/sub done; pull and gRPC only when a real producer exists. Homelab: `BROKER=jetstream` +
    `NATS_PASSWORD` in Vault once the platform's NATS rollout is live.
-6. Small UI gaps noted by `ponytail:` comments: the dashboard JSON has no owner, so the Edit button
-   shows for editors on other people's dashboards (the server answers 403).

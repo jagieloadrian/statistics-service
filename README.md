@@ -20,7 +20,7 @@ flowchart LR
         Ingest[ingest] --> Records[(Postgres: records)]
         Records --> Query[query API]
     end
-    UI[Statistics-UI dashboards] -->|"POST /api/v2/query"| Query
+    UI[Statistics-UI dashboards] -->|"POST /api/v3/query"| Query
 ```
 
 What happens to one payload (`IngestService`):
@@ -30,7 +30,7 @@ What happens to one payload (`IngestService`):
 3. **Channel**: a `push` source takes HTTP only, a `pubsub` source the broker only → else 409. A paused source → 503.
 4. **Mapping**: the source mapping turns the payload into records of its dataset (timestamp, `dims`, `vals`).
    Any invalid field → 400 with one reason per problem and nothing stored; the reasons also land in
-   `GET /api/v2/sources/{sourceId}/status`.
+   `GET /api/v3/sources/{sourceId}/status`.
 5. **Duplicates**: records with the same `identity` as stored ones are counted as duplicates and skipped.
 6. **Store**: the records go into the `records` table. Dashboards read them through the query API, which
    aggregates in Postgres (`date_bin` buckets, `GROUP BY`); there is no cache in between.
@@ -45,7 +45,7 @@ with back-off.
 | Writing a collector, publishing to a broker | [.docs/Collector_Apps.md](.docs/Collector_Apps.md) |
 | Broker settings (`BROKER`, `KAFKA_*`, `NATS_*`) | [Pub/sub ingestion](#pubsub-ingestion-kafka--nats-jetstream) below |
 | Definition format (datasets, sources, mappings, dashboards) | [contracts/definition-format.md](specs/004-universal-stats-platform/contracts/definition-format.md) |
-| Full API | [contracts/api-v2.md](specs/004-universal-stats-platform/contracts/api-v2.md) |
+| Full API | [contracts/api-v3.md](specs/006-authentik-identity/contracts/api-v3.md) |
 | Example definitions | [definitions/](definitions/): `temperature` (push), `epidemic` (push, `each`), `home-assistant` (pubsub, fed by mon-home-ass) |
 
 ## Run locally
@@ -59,10 +59,10 @@ docker compose -f .devops/postgres-compose/compose.yaml up -d
 
 `runLocal` is the local profile: it starts the app with
 `-config=application.yaml -config=.devops/application-local.yaml` (Ktor merges the files, the later one wins)
-and `LOG_FORMAT=plain`. [.devops/application-local.yaml](.devops/application-local.yaml) turns on password
-sign-in only (no OIDC), points at the compose database, allows the web dev server
-(`localhost:8081`, `127.0.0.1:8081`), keeps `TRUST_PROXY` off and creates the dev admin `admin@local` /
-`change-me-now` (only while there are no users). The file is outside `src/main/resources`, so the image
+and `LOG_FORMAT=plain`. [.devops/application-local.yaml](.devops/application-local.yaml) replaces the
+sign-in provider with one fixed user (`localUser`, an admin; change its `groups` to try another role), points at the
+compose database, allows the web dev server (`localhost:8081`, `127.0.0.1:8081`) and keeps `TRUST_PROXY` off. No
+environment variable can turn this on. The file is outside `src/main/resources`, so the image
 never contains it. Stop with Ctrl+C, then `docker compose -f .devops/postgres-compose/compose.yaml stop`.
 Web UI: `Statistics-UI` README, "Run locally".
 
@@ -73,50 +73,41 @@ Web UI: `Statistics-UI` README, "Run locally".
 | Env | Default | Meaning |
 |-----|---------|---------|
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | `jdbc:postgresql://localhost:5432/stats`, `stats`, `stats` | database; the schema is created on start |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | empty | first admin, created only while there are no users; see sign-in methods |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID` | empty | sign-in provider, required; see [Identity and roles](#identity-and-roles) |
 | `CORS_HOSTS` | `localhost:8081` | comma-separated frontend hosts |
-| `TRUST_PROXY` | `false` | `true` behind a reverse proxy (e.g. the Istio gateway): the login rate limit keys on the last `X-Forwarded-For` entry; keep `false` without one, clients could spoof it |
+| `TRUST_PROXY` | `false` | `true` behind a reverse proxy (e.g. the Istio gateway): scheme and host of the original request come from `X-Forwarded-*`; keep `false` without one, clients could spoof them |
 | `LOG_FORMAT` | `json` | `plain` for human-readable local logs |
 
-API: `http://localhost:8080/api/v2`, Swagger UI at `/api/v2/swagger`.
+API: `http://localhost:8080/api/v3` (ingestion: `/api/v2/ingest/{sourceId}`), Swagger UI at `/api/v3/swagger`.
 
-## Sign-in methods / OIDC
+## Identity and roles
 
-Users sign in with a password, through one OpenID Connect provider, or both.
-Either way they get the same session token; roles stay managed in the app, and
-devices keep using source tokens.
+People sign in at an OpenID Connect provider (Authentik on the homelab). Clients get an access token there and send it as
+`Authorization: Bearer`. The service checks signature, issuer, audience and expiry on every request and keeps no users,
+passwords or sessions. `OIDC_ISSUER` must match the `issuer` of the discovery document exactly, slash included.
 
-| Env | Default | Meaning |
-|-----|---------|---------|
-| `AUTH_LOCAL` | `true` | password sign-in; `false` = provider only (start fails without a provider) |
-| `OIDC_ISSUER` | empty | provider issuer URL, e.g. `https://auth.example.com:9091`; provider on when issuer and client id are set |
-| `OIDC_CLIENT_ID` | empty | client registered at the provider |
-| `OIDC_CLIENT_SECRET` | empty | only for confidential clients (sent as HTTP Basic) |
-| `OIDC_NAME` | `SSO` | button label: "Sign in with …" |
+| Group in the `groups` claim | Meaning |
+|-----------------------------|---------|
+| `statistics-admin`, `statistics-editor`, `statistics-viewer` | role; the highest wins, none gives 403 |
+| `statistics-team-<name>` | team that dashboards can be shared with |
 
-- Register the client with PKCE (S256) and the redirect URIs of the frontends:
-  the web UI's origin + `/` (dev: `http://localhost:8081/`) and
-  `http://127.0.0.1/callback` for the desktop app (any port).
-- First provider sign-in creates a viewer. An existing account with the same
-  email is linked only if the provider marks the email verified.
-- `ADMIN_EMAIL` without `ADMIN_PASSWORD`: no local admin; the first sign-in
-  through the provider with that (verified) email becomes admin.
-- A self-signed provider certificate needs a JVM truststore
-  (`-Djavax.net.ssl.trustStore=…`).
-- Dev provider: [.devops/authelia-compose/README.md](.devops/authelia-compose/README.md).
+- The client is public with PKCE, no secret. `aud` must be `OIDC_CLIENT_ID`, tokens are signed with RS256 and carry
+  `groups`, `name` and `email`.
+- Preferences and dashboard ownership are stored by `sub`. A role change takes effect with the next token.
+- The provider is contacted on first use. While it is unreachable, user routes answer 503 and ingestion keeps working.
+- Devices keep using source tokens.
 
 ## Load the example definitions
 
 ```bash
-API=http://localhost:8080/api/v2
-TOKEN=$(curl -s $API/auth/login -H 'Content-Type: application/json' \
-  -d '{"email":"admin@local","password":"change-me-now"}' | jq -r .token)
+API=http://localhost:8080/api/v3
 for f in definitions/*.json; do
-  curl -s -X POST $API/import -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d @$f; echo
+  curl -s -X POST $API/import -H 'Content-Type: application/json' -d @$f; echo
 done
-curl -s -X POST $API/sources/temperature/credential -H "Authorization: Bearer $TOKEN"
+curl -s -X POST $API/sources/temperature/credential
 ```
 
+This works with `runLocal`, where no token is needed. On a deployed service import the files in the web UI as an admin.
 The last call prints the source token the device sends. Devices and collector apps: [.docs/Device_Ingest.md](.docs/Device_Ingest.md),
 [.docs/Collector_Apps.md](.docs/Collector_Apps.md).
 
@@ -229,21 +220,21 @@ by Flux from `main` of this repo (registered on the cluster side); CI rewrites t
   `$JS.ACK.>`, subscribe `stats.ingest.>` and `_INBOX.>`) or Kafka. Collectors
   publish to the broker, not to this service.
 - Backup: the service is stateless; the database is backed up by the platform.
-- One replica: login rate limits and source status are kept in memory.
+- One replica: ingest rate limits and source status are kept in memory.
 
 Environment comes from a ConfigMap (Helm values, a change rolls the Deployment)
 and a Secret synced from Vault:
 
 - `values.env` in [release.yaml](.devops/helm/release.yaml), plain → ConfigMap
-  `statistics-service-config`: `DB_URL`, `DB_USER`, `ADMIN_EMAIL`,
-  `AUTH_LOCAL`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_NAME`, `CORS_HOSTS`,
+  `statistics-service-config`: `DB_URL`, `DB_USER`,
+  `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `CORS_HOSTS` (Flux fills in `${DOMAIN}`),
   `TRUST_PROXY`, `LOG_FORMAT`, `BROKER` (`jetstream`), `KAFKA_*` (no password) and
   `NATS_*` (no password/token; `NATS_URL` points at the in-cluster NATS).
   `NATS_PASSWORD` comes from the secret.
 - Vault `secret/apps/statistics-service` (keys = env names, set with
   `vault kv put`) → ExternalSecret from the chart
   (`secrets: true` in `release.yaml`) → Secret `statistics-service-secrets`:
-  `DB_PASSWORD`, `ADMIN_PASSWORD`, `OIDC_CLIENT_SECRET`, and with a broker
+  `DB_PASSWORD`, and with a broker
   `NATS_PASSWORD` (or `NATS_TOKEN`) or `KAFKA_PASSWORD`. Nothing secret in git,
   CI needs no keys; after a change `kubectl -n apps rollout restart deploy/statistics-service`.
 
@@ -261,11 +252,9 @@ and a Secret synced from Vault:
   first install (e.g. until the Vault secrets exist), no manual
   `flux reconcile --force`; a failed upgrade is retried 3 times.
 
-- OIDC redirect URI for the web UI: `http://statistics.home.arpa/`. The
-  gateway serves plain HTTP, so the provider must accept an `http` redirect
-  URI for this host.
-- `TRUST_PROXY=true`: the login rate limit keys on the client IP the gateway
-  appends to `X-Forwarded-For`.
+- Sign-in: Authentik application `statistics` (homelab-infra `docs/authentik.md`). The web UI signs in only at
+  `https://statistics.<domain>/`; `statistics.home.arpa` stays for devices.
+- The pod must reach `https://auth.<domain>` for the signing keys.
 
 ### Operations
 
@@ -285,8 +274,8 @@ and a Secret synced from Vault:
   `traceparent` propagated; `traceId` comes from the incoming `traceparent`.
 - Postgres (pgjdbc): connect timeout 2 s, socket timeout 60 s, so a dead
   database connection frees its thread instead of hanging.
-- Invalid configuration (e.g. `DB_URL` not `jdbc:postgresql://`, `AUTH_LOCAL`
-  not a boolean, only one of `OIDC_ISSUER`/`OIDC_CLIENT_ID`) logs one JSON
+- Invalid configuration (e.g. `DB_URL` not `jdbc:postgresql://`, `OIDC_ISSUER`
+  or `OIDC_CLIENT_ID` missing) logs one JSON
   error line and exits 1.
 
 ### Definition of Ready
@@ -313,7 +302,7 @@ On deploy, done by hand on the homelab (steps of the platform setup guide):
 | --- | --- |
 | Role + schema `statistics` on the Wyse Postgres | step 2 |
 | Secrets in Vault `secret/apps/statistics-service`, incl. `NATS_PASSWORD` (not digits-only) | step 4 (`scripts/install.sh` asks for them) |
-| OIDC client with redirect URI `http://statistics.home.arpa/` (only with SSO) | step 1, `OIDC_*` rows |
+| Authentik client `statistics`, own account in `statistics-admin` | homelab-infra `docs/authentik.md` |
 
 ## Build & test
 
@@ -324,5 +313,7 @@ PostgreSQL, Kafka and NATS through Testcontainers, so Docker must be running.
 ## Docs
 
 - Spec, plan, contracts: [specs/004-universal-stats-platform/](specs/004-universal-stats-platform/)
-- API contract: [contracts/api-v2.md](specs/004-universal-stats-platform/contracts/api-v2.md)
+- API contract: [contracts/api-v3.md](specs/006-authentik-identity/contracts/api-v3.md), ingestion:
+  [contracts/api-v2.md](specs/004-universal-stats-platform/contracts/api-v2.md)
+- Identity: [specs/006-authentik-identity/](specs/006-authentik-identity/)
 - Definition format: [contracts/definition-format.md](specs/004-universal-stats-platform/contracts/definition-format.md)
