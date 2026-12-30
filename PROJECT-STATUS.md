@@ -1,6 +1,6 @@
 # Project Status
 
-Updated 2026-12-29. Features: [spec 004 universal stats platform](specs/004-universal-stats-platform/spec.md)
+Updated 2026-12-30. Features: [spec 004 universal stats platform](specs/004-universal-stats-platform/spec.md)
 (tasks: [tasks.md](specs/004-universal-stats-platform/tasks.md)), [spec 005 OIDC sign-in](specs/005-oidc-login/spec.md)
 (tasks: [tasks.md](specs/005-oidc-login/tasks.md)), [spec 006 identity from Authentik tokens](specs/006-authentik-identity/spec.md)
 (tasks: [tasks.md](specs/006-authentik-identity/tasks.md)).
@@ -147,6 +147,9 @@ repository (it failed with `Not Found`); it validates `values.env` and `.devops/
   A message already being stored finishes (NonCancellable) and is acked. The rest of its batch goes back as RETRY. socketTimeout 60 s also bounds Flyway
   migrations and dataset deletes; raise it if one ever needs longer.
 
+- UI: the home screen loads one query per dashboard card, because the list endpoint returns only id and label. Add a
+  summary endpoint if the number of dashboards makes this slow.
+- UI: editing a source is a separate mode, so the pause switch cannot save a half-finished form.
 - CI references no other repository until the repos share an organization (owner's rule, 2026-11-13). The chart
   output is no longer rendered in CI; check it by hand when `release.yaml` changes.
 
@@ -163,9 +166,9 @@ are shared with `statistics-team-*` groups. No transition mode. The web UI needs
 
 ## Next steps
 
-1. UI overhaul (2026-12-30): six stacked branches in Statistics-UI, `feature-16/chart-axes` to
-   `feature-21/cleanup-and-headings`, not pushed yet. Deploy `feature-24/language-preference` of this service first:
-   the older service refuses preferences with a `language`.
+1. UI overhaul (2026-12-30) is merged and deployed. The redesign that follows it is on `feature-23/ui-redesign` in
+   Statistics-UI, not pushed yet: tinted background with cards, live values on the home screen, current values above
+   charts, sources that open on their state, account and editor in cards. It needs no backend change.
 2. Query speed is deployed. Open: a bucketed query over 10 000 rows is cut without `truncated: true`.
 3. Prometheus: `metrics: true` in `release.yaml` works once homelab-infra `feature-22/app-metrics` is merged.
 4. Devices: code is on `feature-3/statistics-ingest-v2` (PicoProjectsPythong) and in `LedMatrix`. Left: source tokens into
