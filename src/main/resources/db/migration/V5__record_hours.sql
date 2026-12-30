@@ -49,6 +49,7 @@ $$;
 CREATE TRIGGER record_hours_added AFTER INSERT ON records
     REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION add_to_record_hours();
 
+SET LOCAL jit = off;
 SET LOCAL enable_sort = off;
 SET LOCAL work_mem = '128MB';
 INSERT INTO record_hours
