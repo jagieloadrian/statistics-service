@@ -65,6 +65,13 @@ private fun long(n: Int) = "x".repeat(n)
 
 class RequestRulesTest :
     FunSpec({
+        test("preferences accept only the languages of the app") {
+            rules {
+                reasons("/prefs", """{"language":"pl"}""") shouldBe emptyList()
+                reasons("/prefs", """{"language":"de"}""") shouldBe listOf("language: system | pl | en")
+            }
+        }
+
         test("preferences need a known time zone and short dashboard ids") {
             rules {
                 reasons("/prefs", "{}") shouldBe emptyList()

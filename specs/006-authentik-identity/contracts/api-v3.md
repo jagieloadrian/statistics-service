@@ -26,7 +26,7 @@ visibility `users` is now `groups`. The v2 user routes are removed.
 |---------------|------|-------|
 | `GET /auth/config` | public | `{"oidc": {"issuer", "clientId", "scope"}, "pubsub": {"broker", "address"}}`; no `oidc` means the local profile: send requests without a token; `pubsub` omitted when `BROKER=none` |
 | `GET /me` | any | `{sub, email?, name, role, teams, prefs}`; all but `prefs` come from the token |
-| `PUT /me/prefs` | any | `{timeZone, units, theme, accent, homeDashboard, favourites}` → same body as `GET /me` |
+| `PUT /me/prefs` | any | `{timeZone, units, theme, accent, language: "system"\|"pl"\|"en", homeDashboard, favourites}` → same body as `GET /me` |
 
 Groups: `statistics-admin`, `statistics-editor`, `statistics-viewer` give the role, `statistics-team-<name>` the teams.
 

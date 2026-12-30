@@ -20,6 +20,7 @@ import kotlin.time.Clock
 private val TEAM_GROUP = Regex("$TEAM_PREFIX[a-z0-9-]{1,63}")
 private val UNITS = setOf("metric", "imperial")
 private val THEMES = setOf("system", "light", "dark")
+private val LANGUAGES = setOf("system", "pl", "en")
 
 private val ACCENTS =
     setOf(
@@ -61,6 +62,7 @@ private fun Prefs.violations() =
     violations {
         ensure(units in UNITS) { "units: ${UNITS.joinToString(" | ")}" }
         ensure(theme in THEMES) { "theme: ${THEMES.joinToString(" | ")}" }
+        ensure(language in LANGUAGES) { "language: ${LANGUAGES.joinToString(" | ")}" }
         ensure(accent in ACCENTS) { "accent: ${ACCENTS.joinToString(" | ")}" }
         ensure(timeZone == null || runCatching { TimeZone.of(timeZone) }.isSuccess) { "timeZone: unknown zone '$timeZone'" }
         ensure(homeDashboard == null || homeDashboard.length <= MAX_ID_LENGTH) { "homeDashboard: at most $MAX_ID_LENGTH characters" }
