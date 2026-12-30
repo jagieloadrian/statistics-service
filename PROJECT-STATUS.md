@@ -163,8 +163,9 @@ are shared with `statistics-team-*` groups. No transition mode. The web UI needs
 
 1. Cutover to Authentik, see "In progress" above.
 2. Query speed: indexes (`feature-19/query-speed`, V4) and hourly rollups (`feature-23/hourly-rollups`, V5) are ready to
-   deploy. SC-004 met on the laptop: 8 parallel 30-day charts on 5 M records in 0.9 s. With more than about 2 million
-   existing records raise the startup probe first, see [spec 007](specs/007-query-speed/spec.md).
+   deploy. SC-004 met on the laptop: 8 parallel 30-day charts on 5 M records in 0.9 s.
+   Rehearsed on a copy of the homelab database: start with migrations 19 s, see
+   [spec 007](specs/007-query-speed/spec.md). Open: a bucketed query over 10 000 rows is cut without `truncated: true`.
 3. Prometheus: `metrics: true` in `release.yaml` works once homelab-infra `feature-22/app-metrics` is merged.
 4. Devices: code is on `feature-3/statistics-ingest-v2` (PicoProjectsPythong) and in `LedMatrix`. Left: source tokens into
    `env.json` / `STATISTICS_TOKEN`, flashing, a check on the hardware.

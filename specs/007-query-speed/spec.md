@@ -47,9 +47,12 @@ A row with an empty measure name counts all records of the hour, so records with
 
 ## Limits
 
-- The migration fills the rollup before the service starts and took 131 s for 5 million records, writes wait meanwhile.
-  The app chart gives a start 120 s, then the pod is killed and the migration starts over. Above about 2 million existing
-  records raise `failureThreshold` of the startup probe for that release. A new database is not affected.
+- The migration fills the rollup before the service starts, writes wait meanwhile. On a copy of the homelab database
+  (1.07 million records, 2026-12-30) the start with V3 to V5 took 19 s on the laptop, V5 alone 14 s. On the storage node
+  the calculation takes 8 s. The app chart allows a start 120 s.
+- JIT must stay off. With it the same calculation did not finish in 100 s on the storage node (Postgres 18). V5 and every
+  connection of the service turn it off. The 5 million record measurements above ran with JIT on.
+- Tested on that copy: rollup and records give the same charts, and the previous release starts on schema V5.
 - `bucket: "none"` widgets, calculated measures, `at_max` and `at_min` do not get faster.
 
 ## Alternatives
