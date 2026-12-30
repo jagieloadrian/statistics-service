@@ -15,6 +15,7 @@ data class Prefs(
     val units: String = "metric",
     val theme: String = "system",
     val accent: String = "teal",
+    val language: String = "system",
     val homeDashboard: String? = null,
     val favourites: List<String> = emptyList(),
 )

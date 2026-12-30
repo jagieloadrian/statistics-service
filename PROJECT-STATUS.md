@@ -105,6 +105,8 @@ repository (it failed with `Not Found`); it validates `values.env` and `.devops/
 
 ## Decisions
 
+- UI languages: Polish and English as two Kotlin files behind one interface instead of XML resources. A missing text does
+  not compile, the switch is instant and the web build loads nothing extra. Details of server errors stay in English.
 - Old v1 API dropped entirely; RPi devices get the new URL + source token (`.docs/Device_Ingest.md`).
 - One organisation (`org_id = 1`), built for multi-org. Redis compose removed; the old Redis data
   stays on disk only (`.devops/redis-compose/redis-data`, git-ignored, root-owned).
@@ -161,11 +163,10 @@ are shared with `statistics-team-*` groups. No transition mode. The web UI needs
 
 ## Next steps
 
-1. Cutover to Authentik, see "In progress" above.
-2. Query speed: indexes (`feature-19/query-speed`, V4) and hourly rollups (`feature-23/hourly-rollups`, V5) are ready to
-   deploy. SC-004 met on the laptop: 8 parallel 30-day charts on 5 M records in 0.9 s.
-   Rehearsed on a copy of the homelab database: start with migrations 19 s, see
-   [spec 007](specs/007-query-speed/spec.md). Open: a bucketed query over 10 000 rows is cut without `truncated: true`.
+1. UI overhaul (2026-12-30): six stacked branches in Statistics-UI, `feature-16/chart-axes` to
+   `feature-21/cleanup-and-headings`, not pushed yet. Deploy `feature-24/language-preference` of this service first:
+   the older service refuses preferences with a `language`.
+2. Query speed is deployed. Open: a bucketed query over 10 000 rows is cut without `truncated: true`.
 3. Prometheus: `metrics: true` in `release.yaml` works once homelab-infra `feature-22/app-metrics` is merged.
 4. Devices: code is on `feature-3/statistics-ingest-v2` (PicoProjectsPythong) and in `LedMatrix`. Left: source tokens into
    `env.json` / `STATISTICS_TOKEN`, flashing, a check on the hardware.
