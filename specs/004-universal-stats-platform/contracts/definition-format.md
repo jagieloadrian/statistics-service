@@ -70,7 +70,7 @@ dataset, values cast and validated like mapped ones; no dedup.
 | `each` | Path to an object (iterate entries) or array (iterate items). Inside the rule, `@key` = entry key / array index, `@.x` = field of the current item; other paths are from the payload root. |
 | `timestamp` | `{path, format: "iso" \| "epoch_ms" \| "epoch_s", maxAgeHours?}`. `iso` accepts an instant or a local date-time read as UTC. Missing path value → arrival time, `ts_estimated = true`. |
 | `identity` | Paths whose values (plus `@key` in `each` rules) form the dedup key. Omit = no dedup. |
-| `dims` | dimension name → `{path}` or `{const}`, optional `notBlank` (default true). Values stored as strings. |
+| `dims` | dimension name → `{path}` or `{const}`; `required` (default true; a missing optional one is left out), `notBlank` (default true). Values stored as strings. |
 | `vals` | measure name → `{path}` or `{const}`; `required` (default true), `min`, `max`, `scale` (multiplier). Cast to the measure's declared type. |
 | `const` | Shorthand: `{ "type": "total" }` adds constant dimension values. |
 

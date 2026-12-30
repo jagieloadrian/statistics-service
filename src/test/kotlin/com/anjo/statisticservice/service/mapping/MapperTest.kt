@@ -245,6 +245,17 @@ class MapperTest :
             reasons("""{"devices":[{"id":"a"}]}""", nested) shouldBe listOf("dims.device: missing at path 'devices.1.id'")
         }
 
+        test("a missing optional dimension is left out") {
+            // given
+            val dims = mapOf("device" to FieldSpec(path = "id"), "area" to FieldSpec(path = "area", required = false))
+            val optional = source.copy(mapping = listOf(Rule(dims = dims, vals = mapOf("temperature" to FieldSpec(path = "t")))))
+
+            // when and then
+            map("""{"id":"a","area":"Kitchen","t":1}""", optional).single().dims shouldBe mapOf("device" to "a", "area" to "Kitchen")
+            map("""{"id":"a","area":null,"t":1}""", optional).single().dims shouldBe mapOf("device" to "a")
+            map("""{"id":"a","t":1}""", optional).single().dims shouldBe mapOf("device" to "a")
+        }
+
         test("key and item paths outside each, nested or null values and missing identity are reasons") {
             // given
             val loose =
