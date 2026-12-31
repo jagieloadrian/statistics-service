@@ -220,11 +220,13 @@ class ExamplesTest :
                 client.load(b)
                 val pushed = b.copy(sources = b.sources.map { it.copy(channel = Channel(PUSH_CHANNEL)) })
                 val token = client.load(pushed).getValue("home-assistant")
+                val room = """{"statistic_id":"sensor.room","name":"Room temperature","category":"climate","unit":"°C"}"""
+                val plug = """{"statistic_id":"sensor.plug","name":"Plug power","area":"Kitchen","category":"energy","unit":"W"}"""
                 val rows =
                     listOf(
-                        """{"ts":"2026-01-05T15:00:00Z","dims":{"statistic_id":"sensor.room"},"vals":{"mean":21.0,"min":20.5,"max":21.5}}""",
-                        """{"ts":"2026-01-05T15:05:00Z","dims":{"statistic_id":"sensor.room"},"vals":{"mean":22.0,"min":21.5,"max":22.5}}""",
-                        """{"ts":"2026-01-05T15:00:00Z","dims":{"statistic_id":"sensor.energy"},"vals":{"state":3.5,"sum":120.0}}""",
+                        """{"ts":"2026-01-05T15:00:00Z","dims":$room,"vals":{"mean":21.0,"min":20.5,"max":21.5}}""",
+                        """{"ts":"2026-01-05T15:05:00Z","dims":$room,"vals":{"mean":22.0,"min":21.5,"max":22.5}}""",
+                        """{"ts":"2026-01-05T15:00:00Z","dims":$plug,"vals":{"mean":60.0}}""",
                     )
 
                 // when
@@ -232,8 +234,8 @@ class ExamplesTest :
                 val resent = client.postJson("/api/v2/ingest/home-assistant", rows[0], token).json().toString()
                 val w =
                     client.widgets(
-                        b.dashboards.single(),
-                        mapOf("entity" to "sensor.room", "bucket" to "raw"),
+                        b.dashboards.first(),
+                        mapOf("sensor" to "Room temperature", "bucket" to "raw"),
                         Instant.parse("2026-01-05T00:00:00Z"),
                         Instant.parse("2026-01-06T00:00:00Z"),
                     )
@@ -241,12 +243,25 @@ class ExamplesTest :
                 // then
                 first shouldBe List(3) { """{"accepted":1,"duplicates":0}""" }
                 resent shouldBe """{"accepted":0,"duplicates":1}"""
-                w.getValue("entities").map { (dims, _) -> dims.getValue("entity").jsonPrimitive.content }.toSet() shouldBe
-                    setOf("sensor.room", "sensor.energy")
-                w.getValue("trend").single().second shouldBe
+
+                fun names(widget: String) = w.getValue(widget).map { (dims, _) -> dims.getValue("name").jsonPrimitive.content }
+                names("temperature") shouldBe listOf("Room temperature")
+                names("power") shouldBe listOf("Plug power")
+                names("humidity") shouldBe emptyList()
+                val kitchen =
+                    client.widgets(
+                        b.dashboards.last(),
+                        mapOf("room" to "Kitchen", "bucket" to "1h"),
+                        Instant.parse("2026-01-05T00:00:00Z"),
+                        Instant.parse("2026-01-06T00:00:00Z"),
+                    )
+                kitchen.filterValues { it.isNotEmpty() }.keys shouldBe setOf("power", "now")
+                val (dims, points) = w.getValue("trend").single()
+                dims.getValue("unit").jsonPrimitive.content shouldBe "°C"
+                points shouldBe
                     listOf(
-                        listOf("2026-01-05T15:00:00Z", "21.0", "20.5", "21.5"),
-                        listOf("2026-01-05T15:05:00Z", "22.0", "21.5", "22.5"),
+                        listOf("2026-01-05T15:00:00Z", "21.0", "null"),
+                        listOf("2026-01-05T15:05:00Z", "22.0", "null"),
                     )
             }
         }

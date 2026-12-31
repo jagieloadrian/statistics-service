@@ -5,7 +5,7 @@ import com.anjo.statisticservice.exception.ApiException
 import com.anjo.statisticservice.model.Dataset
 import com.anjo.statisticservice.model.Dimension
 import com.anjo.statisticservice.model.HOURLY_AGGREGATIONS
-import com.anjo.statisticservice.model.MAX_RAW_ROWS
+import com.anjo.statisticservice.model.MAX_ROWS
 import com.anjo.statisticservice.model.Measure
 import com.anjo.statisticservice.model.MeasureType
 import com.anjo.statisticservice.model.Query
@@ -65,8 +65,9 @@ class RecordServiceTest :
             groupBy: List<String> = emptyList(),
             filter: Map<String, List<String>> = emptyMap(),
             maxPoints: Int = 1000,
+            to: Instant = now,
         ) = store.query(
-            Query("t", m.toList(), filter, groupBy, base.toString(), now.toString(), bucket = bucket, maxPoints = maxPoints),
+            Query("t", m.toList(), filter, groupBy, base.toString(), to.toString(), bucket = bucket, maxPoints = maxPoints),
             ds,
             now,
         )
@@ -241,24 +242,28 @@ class RecordServiceTest :
             q("auto", QueryMeasure("temp"), maxPoints = 10).bucket shouldBe "30m"
         }
 
-        test("raw over 10 000 rows is truncated") {
+        test("over 10 000 rows are truncated, raw or in buckets") {
             // given
             db.tx {
                 exec(
                     """INSERT INTO records (org_id, dataset_id, ts, dims, vals, ident, ts_estimated)
-                   SELECT 1, 't', TIMESTAMPTZ '2026-10-27T10:00:00Z' + (i || ' ms')::interval, '{"device":"a"}', jsonb_build_object('temp', i), NULL, false
+                   SELECT 1, 't', TIMESTAMPTZ '2026-10-27T10:00:00Z' + (i || ' min')::interval, '{"device":"a"}', jsonb_build_object('temp', i), NULL, false
                    FROM generate_series(1, 10001) i""",
                 )
             }
 
             // when
-            val r = q("raw", QueryMeasure("temp"))
+            val cut = listOf("raw", "1m").map { q(it, QueryMeasure("temp"), to = base + 10.days) }
+            val whole = q("1h", QueryMeasure("temp"), to = base + 10.days)
 
             // then
-            r.truncated shouldBe true
-            r.series
-                .single()
-                .rows.size shouldBe MAX_RAW_ROWS
+            cut.forEach { r ->
+                r.truncated shouldBe true
+                r.series
+                    .single()
+                    .rows.size shouldBe MAX_ROWS
+            }
+            whole.truncated shouldBe false
         }
 
         test("unknown names are rejected") {
@@ -405,7 +410,17 @@ class RecordServiceTest :
         test("the repository refuses measures and aggregations that skipped validation") {
             suspend fun unvalidated(m: QueryMeasure) =
                 shouldThrow<IllegalStateException> {
-                    db.tx { RecordRepository.query(ds, Query("t", listOf(m)), base, now, raw = false, bucketSeconds = null, limit = null) }
+                    db.tx {
+                        RecordRepository.query(
+                            ds,
+                            Query("t", listOf(m)),
+                            base,
+                            now,
+                            raw = false,
+                            bucketSeconds = null,
+                            limit = MAX_ROWS,
+                        )
+                    }
                 }.message
             unvalidated(QueryMeasure("temp", "median")) shouldBe "Unvalidated aggregation 'median'"
             unvalidated(QueryMeasure("pressure", "avg")) shouldBe "Unvalidated measure 'pressure'"

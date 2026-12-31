@@ -3,7 +3,7 @@ package com.anjo.statisticservice.validation
 import com.anjo.statisticservice.model.BUCKETS
 import com.anjo.statisticservice.model.Dashboard
 import com.anjo.statisticservice.model.Dataset
-import com.anjo.statisticservice.model.MAX_RAW_ROWS
+import com.anjo.statisticservice.model.MAX_ROWS
 import com.anjo.statisticservice.model.Prefs
 import com.anjo.statisticservice.model.Query
 import com.anjo.statisticservice.model.Source
@@ -81,7 +81,7 @@ private fun Query.violations() =
         ensure(dataset.isNotBlank()) { "dataset: required" }
         ensure(measures.isNotEmpty()) { "measures: at least one is required" }
         ensure(bucket in BUCKETS) { "bucket: ${BUCKETS.joinToString(" | ")}" }
-        ensure(maxPoints in 1..MAX_RAW_ROWS) { "maxPoints: 1..$MAX_RAW_ROWS" }
+        ensure(maxPoints in 1..MAX_ROWS) { "maxPoints: 1..$MAX_ROWS" }
         val range = runCatching { timeRange(Clock.System.now()) }.getOrNull()
         if (range == null) {
             add("from/to must be ISO-8601 instants, range.last an ISO-8601 duration")

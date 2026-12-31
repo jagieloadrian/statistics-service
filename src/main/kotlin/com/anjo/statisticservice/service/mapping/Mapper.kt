@@ -86,7 +86,7 @@ object Mapper {
             rule.dims.forEach { (name, f) ->
                 val v = f.valueIn(resolve)
                 when {
-                    v == null || v is JsonNull -> reasons += "dims.$name: missing at path '${f.path}'"
+                    v == null || v is JsonNull -> if (f.required) reasons += "dims.$name: missing at path '${f.path}'"
                     v !is JsonPrimitive -> reasons += "dims.$name: expected a value at path '${f.path}'"
                     f.notBlank && v.content.isBlank() -> reasons += "dims.$name: must not be blank"
                     else -> put(name, v.content)

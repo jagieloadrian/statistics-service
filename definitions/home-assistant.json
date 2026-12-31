@@ -10,7 +10,14 @@
         { "name": "state", "type": "number", "label": "State" },
         { "name": "sum", "type": "number", "label": "Sum" }
       ],
-      "dimensions": [ { "name": "entity", "label": "Entity" } ]
+      "dimensions": [
+        { "name": "name", "label": "Sensor" },
+        { "name": "area", "label": "Area" },
+        { "name": "floor", "label": "Floor" },
+        { "name": "category", "label": "Category" },
+        { "name": "unit", "label": "Unit" },
+        { "name": "entity", "label": "Entity" }
+      ]
     }
   ],
   "sources": [
@@ -22,7 +29,14 @@
         {
           "timestamp": { "path": "ts", "format": "iso" },
           "identity": ["dims.statistic_id", "ts"],
-          "dims": { "entity": { "path": "dims.statistic_id" } },
+          "dims": {
+            "entity": { "path": "dims.statistic_id" },
+            "name": { "path": "dims.name", "required": false },
+            "area": { "path": "dims.area", "required": false },
+            "floor": { "path": "dims.floor", "required": false },
+            "category": { "path": "dims.category", "required": false },
+            "unit": { "path": "dims.unit", "required": false }
+          },
           "vals": {
             "mean": { "path": "vals.mean", "required": false },
             "min": { "path": "vals.min", "required": false },
@@ -39,31 +53,89 @@
       "version": 1, "kind": "dashboard", "id": "home-assistant", "title": "Home Assistant",
       "visibility": "all", "refreshSeconds": 300, "defaultRange": { "last": "P1D" },
       "variables": [
-        { "name": "entity", "type": "dimension", "dataset": "home-assistant", "dimension": "entity" },
+        {
+          "name": "sensor", "type": "dimension", "dataset": "home-assistant", "dimension": "name",
+          "multi": true
+        },
         { "name": "range", "type": "timeRange", "default": "P1D" },
         { "name": "bucket", "type": "bucket", "options": ["raw", "1h", "1d"], "default": "1h" }
       ],
       "widgets": [
         {
-          "id": "entities", "title": "Entities", "type": "table", "w": 12, "h": 3,
+          "id": "trend", "title": "$sensor", "type": "line", "w": 12, "h": 4, "options": { "decimals": 1 },
           "query": {
-            "dataset": "home-assistant", "groupBy": ["entity"], "bucket": "none",
+            "dataset": "home-assistant", "filter": { "name": ["$sensor"] }, "groupBy": ["name", "unit"], "bucket": "$bucket",
             "measures": [
-              { "field": "ts", "agg": "max", "as": "lastSeen" },
-              { "field": "mean", "agg": "last", "as": "mean" },
+              { "field": "mean", "agg": "avg", "as": "mean" },
               { "field": "state", "agg": "last", "as": "state" }
             ]
           }
         },
         {
-          "id": "trend", "title": "$entity", "type": "line", "w": 12, "h": 4,
+          "id": "temperature", "title": "Temperature (°C)", "type": "table", "w": 4, "h": 5, "options": { "decimals": 1 },
           "query": {
-            "dataset": "home-assistant", "filter": { "entity": ["$entity"] }, "bucket": "$bucket",
-            "measures": [
-              { "field": "mean", "agg": "avg", "as": "mean" },
-              { "field": "min", "agg": "min", "as": "min" },
-              { "field": "max", "agg": "max", "as": "max" }
-            ]
+            "dataset": "home-assistant", "filter": { "category": ["climate"], "unit": ["°C"] }, "groupBy": ["name"], "bucket": "none",
+            "measures": [ { "field": "mean", "agg": "last", "as": "now" } ]
+          }
+        },
+        {
+          "id": "humidity", "title": "Humidity (%)", "type": "table", "w": 4, "h": 5, "options": { "decimals": 1 },
+          "query": {
+            "dataset": "home-assistant", "filter": { "category": ["climate"], "unit": ["%"] }, "groupBy": ["name"], "bucket": "none",
+            "measures": [ { "field": "mean", "agg": "last", "as": "now" } ]
+          }
+        },
+        {
+          "id": "battery", "title": "Batteries (%)", "type": "table", "w": 4, "h": 5, "options": { "decimals": 1 },
+          "query": {
+            "dataset": "home-assistant", "filter": { "category": ["battery"] }, "groupBy": ["name"], "bucket": "none",
+            "measures": [ { "field": "mean", "agg": "last", "as": "now" } ]
+          }
+        },
+        {
+          "id": "power", "title": "Power", "type": "line", "w": 12, "h": 4, "options": { "decimals": 1 },
+          "query": {
+            "dataset": "home-assistant", "filter": { "unit": ["W"] }, "groupBy": ["name", "unit"], "bucket": "$bucket",
+            "measures": [ { "field": "mean", "agg": "avg", "as": "mean" } ]
+          }
+        }
+      ]
+    },
+    {
+      "version": 1, "kind": "dashboard", "id": "home-assistant-rooms", "title": "Rooms",
+      "visibility": "all", "refreshSeconds": 300, "defaultRange": { "last": "P1D" },
+      "variables": [
+        { "name": "room", "type": "dimension", "dataset": "home-assistant", "dimension": "area" },
+        { "name": "range", "type": "timeRange", "default": "P1D" },
+        { "name": "bucket", "type": "bucket", "options": ["raw", "1h", "1d"], "default": "1h" }
+      ],
+      "widgets": [
+        {
+          "id": "temperature", "title": "Temperature", "type": "line", "w": 6, "h": 4, "options": { "decimals": 1 },
+          "query": {
+            "dataset": "home-assistant", "filter": { "area": ["$room"], "unit": ["°C"] }, "groupBy": ["name", "unit"],
+            "bucket": "$bucket", "measures": [ { "field": "mean", "agg": "avg", "as": "mean" } ]
+          }
+        },
+        {
+          "id": "humidity", "title": "Humidity", "type": "line", "w": 6, "h": 4, "options": { "decimals": 1 },
+          "query": {
+            "dataset": "home-assistant", "filter": { "area": ["$room"], "category": ["climate"], "unit": ["%"] }, "groupBy": ["name", "unit"],
+            "bucket": "$bucket", "measures": [ { "field": "mean", "agg": "avg", "as": "mean" } ]
+          }
+        },
+        {
+          "id": "power", "title": "Power", "type": "line", "w": 6, "h": 4, "options": { "decimals": 1 },
+          "query": {
+            "dataset": "home-assistant", "filter": { "area": ["$room"], "unit": ["W"] }, "groupBy": ["name", "unit"],
+            "bucket": "$bucket", "measures": [ { "field": "mean", "agg": "avg", "as": "mean" } ]
+          }
+        },
+        {
+          "id": "now", "title": "$room", "type": "table", "w": 6, "h": 4, "options": { "decimals": 1 },
+          "query": {
+            "dataset": "home-assistant", "filter": { "area": ["$room"] }, "groupBy": ["name", "unit"], "bucket": "none",
+            "measures": [ { "field": "mean", "agg": "last", "as": "now" } ]
           }
         }
       ]

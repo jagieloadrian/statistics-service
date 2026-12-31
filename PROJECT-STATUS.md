@@ -1,20 +1,18 @@
 # Project Status
 
-Updated 2026-12-29. Features: [spec 004 universal stats platform](specs/004-universal-stats-platform/spec.md)
+Updated 2026-12-31. Features: [spec 004 universal stats platform](specs/004-universal-stats-platform/spec.md)
 (tasks: [tasks.md](specs/004-universal-stats-platform/tasks.md)), [spec 005 OIDC sign-in](specs/005-oidc-login/spec.md)
 (tasks: [tasks.md](specs/005-oidc-login/tasks.md)), [spec 006 identity from Authentik tokens](specs/006-authentik-identity/spec.md)
 (tasks: [tasks.md](specs/006-authentik-identity/tasks.md)).
 
-## In progress: Authentik sign-in (2026-12-29)
-
-Built on `feature-18/authentik-tokens` (this repo) and `feature-14/authentik-sign-in` (Statistics-UI), client on
-`feature-21/statistics-oidc-client` (homelab-infra). Nothing is merged or deployed.
+## Sign-in through Authentik (deployed 2026-12-30)
 
 - No user table: identity, role and teams come from the access token on every request; `/api/v3` for people,
   `/api/v2/ingest` unchanged. Dashboards are shared with `statistics-team-*` groups.
 - `bearer` instead of Ktor's `jwt` provider, which would turn 403 and 503 into 401.
 - Access tokens last 15 minutes without a refresh token, so people click through sign-in again after that.
-- Next: cutover by [quickstart.md](specs/006-authentik-identity/quickstart.md), one release later a migration drops the old tables.
+- V6 (`feature-27`) removes the old account tables. Take a dump before the merge: there is no way back without one.
+  Then remove `ADMIN_PASSWORD` and `OIDC_CLIENT_SECRET` from Vault.
 
 ## Completed
 
@@ -147,6 +145,12 @@ repository (it failed with `Not Found`); it validates `values.env` and `.devops/
   A message already being stored finishes (NonCancellable) and is acked. The rest of its batch goes back as RETRY. socketTimeout 60 s also bounds Flyway
   migrations and dataset deletes; raise it if one ever needs longer.
 
+- UI: the home screen loads one query per dashboard card, because the list endpoint returns only id and label. Add a
+  summary endpoint if the number of dashboards makes this slow.
+- Home Assistant sensors are shown by `name`; `entity` stays as the stable id. Names of real sensors stay out of the repo,
+  so the dashboard has no default sensor.
+- UI changes are tried locally with real data before a push.
+- UI: editing a source is a separate mode, so the pause switch cannot save a half-finished form.
 - CI references no other repository until the repos share an organization (owner's rule, 2026-11-13). The chart
   output is no longer rendered in CI; check it by hand when `release.yaml` changes.
 
@@ -163,15 +167,18 @@ are shared with `statistics-team-*` groups. No transition mode. The web UI needs
 
 ## Next steps
 
-1. UI overhaul (2026-12-30): six stacked branches in Statistics-UI, `feature-16/chart-axes` to
-   `feature-21/cleanup-and-headings`, not pushed yet. Deploy `feature-24/language-preference` of this service first:
-   the older service refuses preferences with a `language`.
-2. Query speed is deployed. Open: a bucketed query over 10 000 rows is cut without `truncated: true`.
-3. Prometheus: `metrics: true` in `release.yaml` works once homelab-infra `feature-22/app-metrics` is merged.
-4. Devices: code is on `feature-3/statistics-ingest-v2` (PicoProjectsPythong) and in `LedMatrix`. Left: source tokens into
-   `env.json` / `STATISTICS_TOKEN`, flashing, a check on the hardware.
+1. Readable Home Assistant names: `feature-26/sensor-names` here and `feature-24/sensor-units` in Statistics-UI, pushed,
+   not merged. The UI overhaul and redesign before them are deployed. After the deployment: import
+   `definitions/home-assistant.json` (it replaces the dashboard), choose the default sensor in the dashboard editor, wait
+   for new measurements, then run the owner's one-time SQL that copies the names to the old records.
+2. `feature-27/query-truncation-and-queue`: every query cut at 10 000 rows says so, a queue source for the OLED
+   thermometer, a dashboard per room. Goes with Statistics-UI `feature-25/truncated-notice`.
+3. Devices. OLED thermometer: PicoProjectsPythong `feature-4/oled-temperature-queue`, needs homelab-infra
+   `feature-23/mon-home-ass-client-and-lan-queue` and its NATS password. LedMatrix and Epidemic stay on HTTP push and
+   need their source tokens. All of them: flashing and a check on the hardware.
    MicroPython's `urequests` speaks HTTP/1.0, which the gateway refuses with 426.
-5. Manual UI run of spec 004 quickstart §4/§5 in the desktop app against a live backend (T078), including closing the
+4. Rooms: areas have to be set in Home Assistant, and mon-home-ass needs `HA_TOKEN` to read them.
+5. Check in Prometheus that `/metrics` is scraped: `metrics: true` is set here and in the shared chart.
+6. Manual UI run of spec 004 quickstart §4/§5 in the desktop app against a live backend (T078), including closing the
    window: it once crashed Xorg, `sun.java2d.xrender=false` is set since.
-6. US5 channels: pub/sub done; pull and gRPC only when a real producer exists. Homelab: `BROKER=jetstream` +
-   `NATS_PASSWORD` in Vault once the platform's NATS rollout is live.
+7. US5 channels: pub/sub is live on NATS JetStream; pull and gRPC only when a real producer exists.
