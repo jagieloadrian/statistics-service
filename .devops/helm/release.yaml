@@ -21,7 +21,7 @@ spec:
   values:
     secrets: true
     metrics: true
-    image: ghcr.io/jagieloadrian/statistics-service:main-20261230204317-6531799
+    image: ghcr.io/jagieloadrian/statistics-service:main-20261231180509-202dc3f
     resources:
       requests:
         cpu: 100m
