@@ -109,7 +109,7 @@ object RecordRepository {
         to: Instant,
         raw: Boolean,
         bucketSeconds: Long?,
-        limit: Int?,
+        limit: Int,
     ): List<List<JsonElement>> {
         val hourly = !raw && bucketSeconds != null && bucketSeconds % SECONDS_PER_HOUR == 0L && q.measures.all { isInHours(ds, it) }
         val source = if (hourly) RecordParts else Records
@@ -136,8 +136,7 @@ object RecordRepository {
         q.filter.forEach { (dim, values) -> query.andWhere { isAnyOf(dims, dim, values) } }
         if (!raw && (timeColumn + groups).isNotEmpty()) query.groupBy(*(timeColumn + groups).toTypedArray())
         query.orderBy(*(groups + timeColumn).map { it to SortOrder.ASC }.toTypedArray())
-        limit?.let(query::limit)
-        return query.map { row -> select.map { json(row[it]) } }
+        return query.limit(limit).map { row -> select.map { json(row[it]) } }
     }
 
     private fun isAnyOf(

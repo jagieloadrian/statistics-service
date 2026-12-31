@@ -4,7 +4,7 @@ import com.anjo.statisticservice.db.Db
 import com.anjo.statisticservice.exception.badRequest
 import com.anjo.statisticservice.model.AUTO_BUCKET
 import com.anjo.statisticservice.model.Dataset
-import com.anjo.statisticservice.model.MAX_RAW_ROWS
+import com.anjo.statisticservice.model.MAX_ROWS
 import com.anjo.statisticservice.model.NO_BUCKET
 import com.anjo.statisticservice.model.Query
 import com.anjo.statisticservice.model.QueryMeasure
@@ -67,18 +67,18 @@ class RecordService(
         val raw = bucket == RAW_BUCKET
         val rows =
             db.tx {
-                RecordRepository.query(ds, q, from, to, raw, TIME_BUCKETS[bucket]?.inWholeSeconds, if (raw) MAX_RAW_ROWS + 1 else null)
+                RecordRepository.query(ds, q, from, to, raw, TIME_BUCKETS[bucket]?.inWholeSeconds, MAX_ROWS + 1)
             }
         val timeColumns = if (bucket == NO_BUCKET) 0 else 1
         val columns = listOf(TIMESTAMP_FIELD).take(timeColumns) + q.measures.map { it.alias ?: defaultAlias(it, raw) }
         val series =
             rows
-                .take(MAX_RAW_ROWS)
+                .take(MAX_ROWS)
                 .groupBy { row -> groupKey(q.groupBy, row, timeColumns) }
                 .map { (key, groupRows) ->
                     Series(key, columns, groupRows.map { row -> row.take(timeColumns) + row.drop(timeColumns + q.groupBy.size) })
                 }
-        return QueryResult(bucket, series, raw && rows.size > MAX_RAW_ROWS)
+        return QueryResult(bucket, series, rows.size > MAX_ROWS)
     }
 
     private fun groupKey(

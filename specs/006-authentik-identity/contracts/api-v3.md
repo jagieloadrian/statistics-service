@@ -55,7 +55,7 @@ Groups: `statistics-admin`, `statistics-editor`, `statistics-viewer` give the ro
 | `groupBy` | dimensions; one series per distinct combination |
 | `from`/`to` | ISO-8601 instants; or `"range": {"last": "P1D"}` (relative to now). Widget definitions never store these — the frontend fills them from the dashboard time range |
 | `bucket` | `raw` (no aggregation), `none` (one row per series), `auto`, or `1m` `5m` `10m` `30m` `1h` `6h` `1d`; buckets aligned to UTC |
-| `maxPoints` | used by `auto` (default 1000); `raw` returns at most 10 000 rows per query (cut → `truncated: true`) |
+| `maxPoints` | used by `auto` (default 1000); every query returns at most 10 000 rows (cut → `truncated: true`) |
 
 Response:
 

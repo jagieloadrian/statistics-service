@@ -38,7 +38,7 @@ const val TIMESTAMP_FIELD = "ts"
 const val AUTO_BUCKET = "auto"
 const val RAW_BUCKET = "raw"
 const val NO_BUCKET = "none"
-const val MAX_RAW_ROWS = 10_000
+const val MAX_ROWS = 10_000
 
 val TIME_BUCKETS: Map<String, Duration> =
     linkedMapOf(
