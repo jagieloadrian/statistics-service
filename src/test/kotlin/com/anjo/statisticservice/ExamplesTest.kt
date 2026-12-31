@@ -234,7 +234,7 @@ class ExamplesTest :
                 val resent = client.postJson("/api/v2/ingest/home-assistant", rows[0], token).json().toString()
                 val w =
                     client.widgets(
-                        b.dashboards.single(),
+                        b.dashboards.first(),
                         mapOf("sensor" to "Room temperature", "bucket" to "raw"),
                         Instant.parse("2026-01-05T00:00:00Z"),
                         Instant.parse("2026-01-06T00:00:00Z"),
@@ -248,6 +248,14 @@ class ExamplesTest :
                 names("temperature") shouldBe listOf("Room temperature")
                 names("power") shouldBe listOf("Plug power")
                 names("humidity") shouldBe emptyList()
+                val kitchen =
+                    client.widgets(
+                        b.dashboards.last(),
+                        mapOf("room" to "Kitchen", "bucket" to "1h"),
+                        Instant.parse("2026-01-05T00:00:00Z"),
+                        Instant.parse("2026-01-06T00:00:00Z"),
+                    )
+                kitchen.filterValues { it.isNotEmpty() }.keys shouldBe setOf("power", "now")
                 val (dims, points) = w.getValue("trend").single()
                 dims.getValue("unit").jsonPrimitive.content shouldBe "°C"
                 points shouldBe
