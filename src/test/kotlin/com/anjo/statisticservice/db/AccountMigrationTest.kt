@@ -7,7 +7,7 @@ import org.flywaydb.core.Flyway
 
 private const val SCHEMA = "migration_test"
 
-class TokenIdentityMigrationTest :
+class AccountMigrationTest :
     FunSpec({
         fun flyway(target: String) =
             Flyway
@@ -38,5 +38,24 @@ class TokenIdentityMigrationTest :
                 listOf("climate users", "open all", "shared groups")
             Pg.strings("SELECT id FROM $SCHEMA.definitions WHERE owner_sub IS NOT NULL") shouldBe emptyList()
             Pg.strings("SELECT email FROM $SCHEMA.users") shouldBe listOf("a@test.local")
+        }
+
+        test("V6 removes the accounts and keeps the definitions") {
+            // given
+            flyway("5").migrate()
+            val before = Pg.strings("SELECT id || body FROM $SCHEMA.definitions ORDER BY id")
+
+            // when
+            flyway("6").migrate()
+
+            // then
+            before.size shouldBe 3
+            Pg.strings("SELECT id || body FROM $SCHEMA.definitions ORDER BY id") shouldBe before
+            Pg.strings(
+                """
+                SELECT table_name FROM information_schema.tables
+                WHERE table_schema = '$SCHEMA' AND table_name IN ('users', 'auth_tokens', 'dashboard_shares')
+                """.trimIndent(),
+            ) shouldBe emptyList()
         }
     })
