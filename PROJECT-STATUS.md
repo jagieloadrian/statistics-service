@@ -11,8 +11,8 @@ Updated 2026-12-31. Features: [spec 004 universal stats platform](specs/004-univ
   `/api/v2/ingest` unchanged. Dashboards are shared with `statistics-team-*` groups.
 - `bearer` instead of Ktor's `jwt` provider, which would turn 403 and 503 into 401.
 - Access tokens last 15 minutes without a refresh token, so people click through sign-in again after that.
-- Left: `feature-28/drop-account-tables` (V6) removes the old account tables. Merge it last and after a dump: there is no
-  way back without one. Then remove `ADMIN_PASSWORD` and `OIDC_CLIENT_SECRET` from Vault.
+- V6 (`feature-27`) removes the old account tables. Take a dump before the merge: there is no way back without one.
+  Then remove `ADMIN_PASSWORD` and `OIDC_CLIENT_SECRET` from Vault.
 
 ## Completed
 

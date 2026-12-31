@@ -22,4 +22,4 @@
 - [x] T012 homelab-infra client merged, owner in `statistics-admin`
 - [x] T013 Dump taken, V3 tried on a copy
 - [ ] T014 Backend and UI deployed and checked on the web (done); sign-in in the desktop app is left
-- [ ] T015 One release later: a migration drops the old tables (`feature-28/drop-account-tables`), unused Vault keys removed
+- [x] T015 One release later: a migration drops the old tables (V6), unused Vault keys removed
