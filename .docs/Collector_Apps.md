@@ -69,6 +69,8 @@ push to it then answers 409.
 - There is no reply. Rejected messages (wrong token, unknown source, mapping
   errors, paused source) are dropped and show up in
   `GET /api/v3/sources/{sourceId}/status`; check it after setting up.
+- Homelab NATS from the LAN: port 4222 of the server node. A device gets its own user that may publish only its subject,
+  for example `oled-with-temp` (firmware: PicoProjectsPythong `OledWithTemp`).
 - Homelab NATS: the `collector` user may publish `stats.ingest.>` only. A plain
   (core) publish needs nothing else; a JetStream publish that waits for the
   stream's ack needs the inbox prefix `_INBOX_collector`

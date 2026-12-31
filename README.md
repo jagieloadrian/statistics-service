@@ -46,7 +46,7 @@ with back-off.
 | Broker settings (`BROKER`, `KAFKA_*`, `NATS_*`) | [Pub/sub ingestion](#pubsub-ingestion-kafka--nats-jetstream) below |
 | Definition format (datasets, sources, mappings, dashboards) | [contracts/definition-format.md](specs/004-universal-stats-platform/contracts/definition-format.md) |
 | Full API | [contracts/api-v3.md](specs/006-authentik-identity/contracts/api-v3.md) |
-| Example definitions | [definitions/](definitions/): `temperature` (push), `epidemic` (push, `each`), `home-assistant` (pubsub, fed by mon-home-ass) |
+| Example definitions | [definitions/](definitions/): `temperature` (push, and pub/sub for the OLED thermometer), `epidemic` (push, `each`), `home-assistant` (pubsub, fed by mon-home-ass) |
 
 ## Run locally
 

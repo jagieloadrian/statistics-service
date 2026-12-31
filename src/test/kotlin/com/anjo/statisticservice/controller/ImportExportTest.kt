@@ -28,7 +28,7 @@ class ImportExportTest :
         test("export then import into an empty DB reproduces the documents without credentials") {
             testApp {
                 // given
-                client.importFile("temperature") shouldBe """{"created":3,"updated":0,"errors":[]}"""
+                client.importFile("temperature") shouldBe """{"created":4,"updated":0,"errors":[]}"""
                 client.importFile("epidemic") shouldBe """{"created":3,"updated":0,"errors":[]}"""
                 val token =
                     client
@@ -49,11 +49,11 @@ class ImportExportTest :
 
                 // when
                 Pg.truncate("records", "definitions", "source_credentials")
-                client.postJson("/api/v3/import", exported).json().toString() shouldBe """{"created":6,"updated":0,"errors":[]}"""
+                client.postJson("/api/v3/import", exported).json().toString() shouldBe """{"created":7,"updated":0,"errors":[]}"""
 
                 // then
                 client.get("/api/v3/export").bodyAsText() shouldBe exported
-                client.postJson("/api/v3/import", exported).json().toString() shouldBe """{"created":0,"updated":6,"errors":[]}"""
+                client.postJson("/api/v3/import", exported).json().toString() shouldBe """{"created":0,"updated":7,"errors":[]}"""
             }
         }
 
@@ -100,7 +100,7 @@ class ImportExportTest :
                     .getValue("details")
                     .jsonArray
                     .map { it.jsonPrimitive.content } shouldBe
-                    listOf("temperature/climate", "source temperature")
+                    listOf("temperature/climate", "source oled-with-temp", "source temperature")
                 client.putJson("/api/v3/datasets/temperature?force=true", withoutHumidity).status shouldBe HttpStatusCode.OK
 
                 // given

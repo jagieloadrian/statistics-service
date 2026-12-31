@@ -26,6 +26,22 @@
           }
         }
       ]
+    },
+    {
+      "version": 1, "kind": "source", "id": "oled-with-temp", "label": "OLED thermometer",
+      "channel": { "type": "pubsub" },
+      "dataset": "temperature",
+      "mapping": [
+        {
+          "timestamp": { "path": "timestamp", "format": "iso", "maxAgeHours": 24 },
+          "identity": ["deviceId", "timestamp"],
+          "dims": { "device": { "path": "deviceId" } },
+          "vals": {
+            "temperature": { "path": "temperature" },
+            "humidity": { "path": "humidity", "required": false }
+          }
+        }
+      ]
     }
   ],
   "dashboards": [
